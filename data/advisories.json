@@ -1,0 +1,32 @@
+{
+  "fortios": {
+    "vendor": "fortinet",
+    "recommended_version": "7.2.8",
+    "summary": "Firmware FortiOS 7.2.4 anterior al ultimo parche de seguridad del train 7.2",
+    "url": "https://fortiguard.fortinet.com/psirt"
+  },
+  "routeros": {
+    "vendor": "mikrotik",
+    "recommended_version": "7.16.3",
+    "summary": "RouterOS 7.10 y 7.12 fuera del train long-term soportado",
+    "url": "https://mikrotik.com/download/changelogs"
+  },
+  "ios-xe": {
+    "vendor": "cisco",
+    "recommended_version": "17.12.4",
+    "summary": "IOS-XE 17.6.3 anterior al train recomendado con los parches de la Web UI",
+    "url": "https://sec.cloudapps.cisco.com/security/center/publicationListing.x"
+  },
+  "aos-cx": {
+    "vendor": "aruba",
+    "recommended_version": "10.13.10",
+    "summary": "AOS-CX 10.10.0002 anterior a las versiones corregidas de AOS-CX",
+    "url": "https://www.arubanetworks.com/support/psirt"
+  },
+  "vrp": {
+    "vendor": "huawei",
+    "recommended_version": "V200R021C00SP1",
+    "summary": "VRP 8.180 (V800R018C00) anterior al train recomendado para la serie S",
+    "url": "https://support.huawei.com/enterprise/en/security/psirt/index.html"
+  }
+}

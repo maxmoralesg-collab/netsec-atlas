@@ -1,0 +1,269 @@
+{
+  "generated_at": "2026-12-16T01:23:49+00:00",
+  "source": "NVD API 2.0 + CISA KEV",
+  "entries": [
+    {
+      "cve_id": "CVE-2024-21762",
+      "vendor": "fortinet",
+      "product": "fortios",
+      "cvss": 9.8,
+      "affected_ranges": [
+        {
+          "introduced": "6.0.0",
+          "fixed_exclusive": "6.0.18"
+        },
+        {
+          "introduced": "6.2.0",
+          "fixed_exclusive": "6.2.16"
+        },
+        {
+          "introduced": "6.4.0",
+          "fixed_exclusive": "6.4.15"
+        },
+        {
+          "introduced": "7.0.0",
+          "fixed_exclusive": "7.0.14"
+        },
+        {
+          "introduced": "7.2.0",
+          "fixed_exclusive": "7.2.7"
+        },
+        {
+          "introduced": "7.4.0",
+          "fixed_exclusive": "7.4.3"
+        }
+      ],
+      "fixed_version": "6.0.18",
+      "summary": "A out-of-bounds write vulnerability in Fortinet FortiOS 7.4.0 through 7.4.2, FortiOS 7.2.0 through 7.2.6, FortiOS 7.0.0 through 7.0.13, FortiOS 6.4.0 through 6.4.14, FortiOS 6.2.0 through 6.2.15, FortiOS 6.0 all versions, FortiProxy 7.4.0 through 7.4.2, FortiProxy 7.2.0 through 7.2.8, FortiProxy 7.0.0 through 7.0.14, FortiProxy 2.0.0 through 2.0.13, FortiProxy 01.02 all versions, FortiProxy 1.2 all versions, FortiProxy 01.01 all versions, FortiProxy 1.1 all versions, FortiProxy 01.00 all versions allows attacker to execute unauthorized code or commands via specifically crafted requests",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-21762",
+      "known_exploited": true,
+      "verified": true,
+      "source": "nvd",
+      "fetched_at": "2026-12-16T01:22:32+00:00"
+    },
+    {
+      "cve_id": "CVE-2023-41570",
+      "vendor": "mikrotik",
+      "product": "routeros",
+      "cvss": 5.3,
+      "affected_ranges": [
+        {
+          "introduced": "7.1",
+          "fixed_exclusive": "7.12"
+        }
+      ],
+      "fixed_version": "7.12",
+      "summary": "MikroTik RouterOS v7.1 to 7.11 was discovered to contain incorrect access control mechanisms in place for the Rest API.",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2023-41570",
+      "known_exploited": false,
+      "verified": true,
+      "source": "nvd",
+      "fetched_at": "2026-12-16T01:22:47+00:00"
+    },
+    {
+      "cve_id": "CVE-2026-67278",
+      "vendor": "mikrotik",
+      "product": "routeros",
+      "cvss": 9.1,
+      "affected_ranges": [
+        {
+          "introduced": "7.0",
+          "fixed_exclusive": "7.23.6"
+        },
+        {
+          "introduced": "7.24",
+          "fixed_exclusive": "7.24.3"
+        }
+      ],
+      "fixed_version": "7.23.6",
+      "summary": "MikroTik RouterOS accepts malformed RSA/PKCS#1 v1.5 signatures across RSA-based services, including TLS/X.509 certificate validation and SSH host-key authentication. Because its trust store includes an e=3 root CA, an attacker controlling or redirecting an outbound RouterOS TLS connection can use the root’s public certificate - without its private key - to forge a trusted intermediate and issue certificates for arbitrary hostnames, enabling TLS server impersonation. The same permissive verification also undermines RSA-based SSH authentication.\n\n\n\nThis issue affects only 7.x branch was fixed in versions: 7.23.6 (Long-term) and 7.24.3 (Stable).\nReleases 7.23.4 and 7.24.2 included an incomplete fix.",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-67278",
+      "known_exploited": false,
+      "verified": true,
+      "source": "nvd",
+      "fetched_at": "2026-12-16T01:22:55+00:00"
+    },
+    {
+      "cve_id": "CVE-2023-20198",
+      "vendor": "cisco",
+      "product": "ios-xe",
+      "cvss": 10.0,
+      "affected_ranges": [
+        {
+          "introduced": "16.12",
+          "fixed_exclusive": "16.12.10a"
+        },
+        {
+          "introduced": "17.3",
+          "fixed_exclusive": "17.3.8a"
+        },
+        {
+          "introduced": "17.6",
+          "fixed_exclusive": "17.6.6a"
+        },
+        {
+          "introduced": "17.9",
+          "fixed_exclusive": "17.9.4a"
+        }
+      ],
+      "fixed_version": "16.12.10a",
+      "summary": "Cisco is providing an update for the ongoing investigation into observed exploitation of the web UI feature in Cisco IOS XE Software. We are updating the list of fixed releases and adding the Software Checker. Our investigation has determined that the actors exploited two previously unknown issues. The attacker first exploited CVE-2023-20198 to gain initial access and issued a privilege 15 command to create a local user and password combination. This allowed the user to log in with normal user access. The attacker then exploited another component of the web UI feature, leveraging the new local user to elevate privilege to root and write the implant to the file system. Cisco has assigned CVE-2023-20273 to this issue. CVE-2023-20198 has been assigned a CVSS Score of 10.0. CVE-2023-20273 has been assigned a CVSS Score of 7.2. Both of these CVEs are being tracked by CSCwh87343.",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2023-20198",
+      "known_exploited": true,
+      "verified": true,
+      "source": "nvd",
+      "fetched_at": "2026-12-16T01:23:03+00:00"
+    },
+    {
+      "cve_id": "CVE-2022-23679",
+      "vendor": "aruba",
+      "product": "aos-cx",
+      "cvss": 8.8,
+      "affected_ranges": [
+        {
+          "introduced": "10.06.0000",
+          "fixed_exclusive": "10.06.0210"
+        },
+        {
+          "introduced": "10.08.0000",
+          "fixed_exclusive": "10.08.1070"
+        },
+        {
+          "introduced": "10.09.0000",
+          "fixed_exclusive": "10.09.1030"
+        },
+        {
+          "introduced": "10.10.0000",
+          "fixed_exclusive": "10.10.1000"
+        }
+      ],
+      "fixed_version": "10.06.0210",
+      "summary": "AOS-CX lacks Anti-CSRF protections in place for state-changing operations. This can potentially be exploited by an attacker to execute commands in the context of another user in ArubaOS-CX Switches version(s): AOS-CX 10.10.xxxx: 10.10.0002 and below, AOS-CX 10.09.xxxx: 10.09.1020 and below, AOS-CX 10.08.xxxx: 10.08.1060 and below, AOS-CX 10.06.xxxx: 10.06.0200 and below. Aruba has released upgrades for ArubaOS-CX Switch Devices that address this security vulnerability.",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2022-23679",
+      "known_exploited": false,
+      "verified": true,
+      "source": "nvd",
+      "fetched_at": "2026-12-16T01:23:11+00:00"
+    },
+    {
+      "cve_id": "CVE-2022-23680",
+      "vendor": "aruba",
+      "product": "aos-cx",
+      "cvss": 8.8,
+      "affected_ranges": [
+        {
+          "introduced": "10.06.0000",
+          "fixed_exclusive": "10.06.0210"
+        },
+        {
+          "introduced": "10.08.0000",
+          "fixed_exclusive": "10.08.1070"
+        },
+        {
+          "introduced": "10.09.0000",
+          "fixed_exclusive": "10.09.1030"
+        },
+        {
+          "introduced": "10.10.0000",
+          "fixed_exclusive": "10.10.1000"
+        }
+      ],
+      "fixed_version": "10.06.0210",
+      "summary": "AOS-CX lacks Anti-CSRF protections in place for state-changing operations. This can potentially be exploited by an attacker to execute commands in the context of another user in ArubaOS-CX Switches version(s): AOS-CX 10.10.xxxx: 10.10.0002 and below, AOS-CX 10.09.xxxx: 10.09.1020 and below, AOS-CX 10.08.xxxx: 10.08.1060 and below, AOS-CX 10.06.xxxx: 10.06.0200 and below. Aruba has released upgrades for ArubaOS-CX Switch Devices that address this security vulnerability.",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2022-23680",
+      "known_exploited": false,
+      "verified": true,
+      "source": "nvd",
+      "fetched_at": "2026-12-16T01:23:18+00:00"
+    },
+    {
+      "cve_id": "CVE-2022-23681",
+      "vendor": "aruba",
+      "product": "aos-cx",
+      "cvss": 7.8,
+      "affected_ranges": [
+        {
+          "introduced": "10.06.0000",
+          "fixed_exclusive": "10.06.0220"
+        },
+        {
+          "introduced": "10.08.0000",
+          "fixed_exclusive": "10.08.1080"
+        },
+        {
+          "introduced": "10.09.0000",
+          "fixed_exclusive": "10.09.1040"
+        },
+        {
+          "introduced": "10.10.0000",
+          "fixed_exclusive": "10.10.0002"
+        }
+      ],
+      "fixed_version": "10.06.0220",
+      "summary": "Multiple vulnerabilities exist in the AOS-CX command line interface that could lead to authenticated command injection. A successful exploit could allow an attacker to execute arbitrary commands as root on the underlying operating system leading to complete switch compromise in ArubaOS-CX version(s): AOS-CX 10.09.xxxx: 10.09.1030 and below, AOS-CX 10.08.xxxx: 10.08.1030 and below, AOS-CX 10.06.xxxx: 10.06.0180 and below. Aruba has released upgrades for ArubaOS-CX Switch Devices that address these security vulnerabilities.",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2022-23681",
+      "known_exploited": false,
+      "verified": true,
+      "source": "nvd",
+      "fetched_at": "2026-12-16T01:23:26+00:00"
+    },
+    {
+      "cve_id": "CVE-2022-23682",
+      "vendor": "aruba",
+      "product": "aos-cx",
+      "cvss": 7.8,
+      "affected_ranges": [
+        {
+          "introduced": "10.06.0000",
+          "fixed_exclusive": "10.06.0220"
+        },
+        {
+          "introduced": "10.08.0000",
+          "fixed_exclusive": "10.08.1080"
+        },
+        {
+          "introduced": "10.09.0000",
+          "fixed_exclusive": "10.09.1040"
+        },
+        {
+          "introduced": "10.10.0000",
+          "fixed_exclusive": "10.10.0002"
+        }
+      ],
+      "fixed_version": "10.06.0220",
+      "summary": "Multiple vulnerabilities exist in the AOS-CX command line interface that could lead to authenticated command injection. A successful exploit could allow an attacker to execute arbitrary commands as root on the underlying operating system leading to complete switch compromise in ArubaOS-CX version(s): AOS-CX 10.09.xxxx: 10.09.1030 and below, AOS-CX 10.08.xxxx: 10.08.1030 and below, AOS-CX 10.06.xxxx: 10.06.0180 and below. Aruba has released upgrades for ArubaOS-CX Switch Devices that address these security vulnerabilities.",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2022-23682",
+      "known_exploited": false,
+      "verified": true,
+      "source": "nvd",
+      "fetched_at": "2026-12-16T01:23:34+00:00"
+    },
+    {
+      "cve_id": "CVE-2022-23684",
+      "vendor": "aruba",
+      "product": "aos-cx",
+      "cvss": 8.8,
+      "affected_ranges": [
+        {
+          "introduced": "10.06.0000",
+          "fixed_exclusive": "10.06.0210"
+        },
+        {
+          "introduced": "10.08.0000",
+          "fixed_exclusive": "10.08.1070"
+        },
+        {
+          "introduced": "10.09.0000",
+          "fixed_exclusive": "10.09.1030"
+        }
+      ],
+      "fixed_version": "10.06.0210",
+      "summary": "A vulnerability in the web-based management interface of AOS-CX could allow a remote authenticated user with read-only privileges to escalate their permissions to those of an administrative user. Successful exploitation of this vulnerability allows an attacker to escalate privileges beyond their authorized level in ArubaOS-CX Switches version(s): AOS-CX 10.09.xxxx: 10.09.1020 and below, AOS-CX 10.08.xxxx: 10.08.1060 and below, AOS-CX 10.06.xxxx: 10.06.0200 and below. Aruba has released upgrades for ArubaOS-CX Switch Devices that address this security vulnerability.",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2022-23684",
+      "known_exploited": false,
+      "verified": true,
+      "source": "nvd",
+      "fetched_at": "2026-12-16T01:23:42+00:00"
+    }
+  ]
+}
