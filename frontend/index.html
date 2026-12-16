@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NetSec Atlas — Mapa de red</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">NA</span>
+      <div>
+        <h1>NetSec Atlas</h1>
+        <p class="brand-sub">Auditoria de red en modo solo lectura</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span id="topbar-status" class="status-pill status-loading">Iniciando…</span>
+      <button id="open-copilot" type="button" class="btn btn-primary">Copiloto NetSec</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar sidebar-left">
+      <section class="panel">
+        <h2>Filtros rapidos</h2>
+        <div class="chips" id="filter-chips"></div>
+        <label class="field">
+          <span>Buscar</span>
+          <input type="search" id="search-input" placeholder="IP, hostname o VLAN" autocomplete="off">
+        </label>
+      </section>
+      <section class="panel panel-grow">
+        <h2>Alertas <span id="alerts-count" class="count-badge">0</span></h2>
+        <div id="alerts-list" class="alerts-list"></div>
+      </section>
+    </aside>
+
+    <section class="map-area">
+      <div id="cy" class="cy"></div>
+      <div class="legend" id="map-legend"></div>
+    </section>
+
+    <aside class="sidebar sidebar-right" id="inspector" data-inspector-open="false">
+      <div class="inspector-placeholder" id="inspector-placeholder">
+        <p>Selecciona un equipo o un enlace del mapa para ver el detalle.</p>
+      </div>
+      <div class="inspector-body" id="inspector-body" hidden></div>
+    </aside>
+  </main>
+
+  <section class="copilot" id="copilot" hidden aria-live="polite">
+    <header class="copilot-header">
+      <h2>Copiloto NetSec</h2>
+      <span id="copilot-mode" class="status-pill">determinista</span>
+      <button id="copilot-close" type="button" class="btn">Cerrar</button>
+    </header>
+    <div id="copilot-messages" class="copilot-messages"></div>
+    <form id="copilot-form" class="copilot-form" autocomplete="off">
+      <input type="text" id="copilot-input" placeholder="Por ejemplo: que alertas criticas hay en el borde?" required>
+      <button type="submit" class="btn btn-primary">Consultar</button>
+    </form>
+  </section>
+
+  <div id="diagnostics" data-nodes="0" data-links="0" data-alerts="0" data-errors="0" data-ready="false" hidden></div>
+
+  <script src="/vendor/cytoscape.min.js"></script>
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>
