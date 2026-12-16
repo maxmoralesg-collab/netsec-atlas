@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Datos y secretos
+.env
+*.db
+*.sqlite3
+
+# Artefactos locales
+artifacts/
+data/*.db
+
+# Editores
+.vscode/
+.idea/

@@ -1,0 +1,61 @@
+# Inventario real de NetSec Atlas.
+# La contrasena nunca se escribe aqui: se referencia desde una variable de entorno.
+# Copiar a inventory.yaml (ignorado por Git) y ajustar.
+
+devices:
+  - id: FW-EDGE-FORTI01
+    vendor: fortinet
+    model: FortiGate 200F
+    role: firewall
+    site: SANTIAGO-CENTRO
+    host: 198.51.100.10
+    port: 443
+    method: restapi            # restapi | netconf | ssh
+    username_env: NETSEC_DEV_FW01_USER
+    password_env: NETSEC_DEV_FW01_PASS
+    verify_ssl: false
+
+  - id: CORE-CISCO-01
+    vendor: cisco
+    model: Catalyst 9300
+    role: core_switch
+    site: SANTIAGO-CENTRO
+    host: 198.51.100.11
+    port: 22
+    method: ssh
+    netmiko_device_type: cisco_xe
+    username_env: NETSEC_DEV_CISCO01_USER
+    password_env: NETSEC_DEV_CISCO01_PASS
+
+  - id: DIST-HUAWEI-01
+    vendor: huawei
+    model: S5735
+    role: distribution_switch
+    site: CONCEPCION
+    host: 198.51.100.12
+    port: 830
+    method: netconf
+    username_env: NETSEC_DEV_HUAWEI01_USER
+    password_env: NETSEC_DEV_HUAWEI01_PASS
+
+  - id: ACC-ARUBA-01
+    vendor: aruba
+    model: CX 6200F
+    role: access_switch
+    site: CONCEPCION
+    host: 198.51.100.13
+    port: 443
+    method: restapi
+    username_env: NETSEC_DEV_ARUBA01_USER
+    password_env: NETSEC_DEV_ARUBA01_PASS
+
+  - id: BRANCH-MK-02
+    vendor: mikrotik
+    model: RB5009
+    role: branch_router
+    site: TALCA
+    host: 198.51.100.14
+    port: 443
+    method: restapi
+    username_env: NETSEC_DEV_MK01_USER
+    password_env: NETSEC_DEV_MK01_PASS

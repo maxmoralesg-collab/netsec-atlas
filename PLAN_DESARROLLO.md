@@ -1,0 +1,137 @@
+# PLAN DE DESARROLLO — NetSec Atlas
+
+Plataforma de auditoria de red en modo **estrictamente solo lectura** para Cisco, Fortinet,
+Huawei, HPE Aruba y MikroTik. Descubre topologia, construye un mapa grafico interactivo y
+detecta incompatibilidades entre vecinos, bucles L2/L3, brechas de hardening, CVEs y firmware
+pendiente.
+
+Regla de oro: **la plataforma nunca escribe en un dispositivo**. Toda remediacion propuesta se
+muestra como texto para que el operador la ejecute manualmente.
+
+---
+
+## 1. Principios de ejecucion
+
+1. Las fases se ejecutan en orden estricto. No se avanza a la fase N+1 sin que la prueba de
+   salida de la fase N este en verde.
+2. Cada fase cierra con: suite de tests en verde, python -m compileall sin errores sobre el
+   paquete backend, y un commit de Git con mensaje feat(fase-N).
+3. El modo mock_lab es la superficie de validacion. El modo real se implementa completo pero
+   se prueba con transportes simulados: no se hacen conexiones salientes a equipos.
+4. Cero secretos en logs, frontend o repositorio. Las credenciales viven solo en .env
+   (ignorado por Git) o en variables de entorno del proceso.
+
+---
+
+## 2. Estructura del repositorio
+
+~~~
+backend/
+  core/        safety.py (allowlist read-only), config.py, logging.py, versioning.py
+  models/      schemas.py (modelo normalizado Pydantic v2)
+  drivers/     base.py, registry.py, cisco.py, fortinet.py, huawei.py, aruba.py,
+               mikrotik.py, paloalto.py + transports/ (rest.py, netconf.py, ssh.py)
+  mock_lab/    chile_corp_topology.json, fixtures/ por equipo, loader.py
+  engine/      topology_builder.py, auditor.py, cve_checker.py, remediation.py,
+               scanner.py, analyzers/ (incompatibility, loops, cli_hardening,
+               firewall_policy, cve_update)
+  db/          storage.py, schema.sql
+  api/         main.py, deps.py, routes_*.py
+  copilot/     agent.py, llm.py, prompts.py
+frontend/      index.html, css/styles.css, js/*.js, vendor/cytoscape.min.js
+scripts/       seed_cve_db.py, verify_cve_seed.py
+tests/         test_docs, test_safety, test_drivers, test_topology, test_auditor,
+               test_cve_checker, test_api, test_mock_lab
+data/          cve_seed.json (generado), advisories.json
+~~~
+
+---
+
+## 3. Fases, tareas y criterios de salida
+
+### Fase 0 — Planificacion y contratos
+- **T0.1** Estructura de directorios y entorno virtual (.venv con Python 3.13).
+- **T0.2** PLAN_DESARROLLO.md, ARQUITECTURA.md, VENDOR_KNOWLEDGE_BASE.md.
+- **T0.3** AGENTS.md propio, requirements.txt, requirements-dev.txt, .env.example,
+  .gitignore, inventory.example.yaml.
+- **T0.4** git init y primer commit.
+- **Salida**: los tres documentos existen con las secciones exigidas y tests/test_docs.py
+  pasa.
+
+### Fase 1 — Conectividad segura, drivers Top-5 y mock lab
+- **T1.1** backend/core/safety.py: denylist anclada, allowlist por familia, normalizacion,
+  anti-smuggling, sanitizador de secretos.
+- **T1.2** backend/core/versioning.py, config.py, logging.py.
+- **T1.3** backend/models/schemas.py con el modelo normalizado.
+- **T1.4** backend/drivers/: base.py, registry.py, los 5 drivers y paloalto.py (stub).
+- **T1.5** backend/drivers/transports/: rest.py (solo GET), netconf.py, ssh.py.
+- **T1.6** backend/mock_lab/: topologia JSON y fixtures de los 7 equipos en sintaxis real.
+- **Salida**: tests/test_safety.py (bloquea 100% de las escrituras, metodos HTTP no GET,
+  smuggling y secretos) y tests/test_drivers.py (los 5 drivers parsean sus fixtures).
+
+### Fase 2 — Descubrimiento, topologia y persistencia
+- **T2.1** backend/engine/topology_builder.py: normalizacion LLDP/CDP/MNDP, correlacion
+  reciproca, inferencia de capa, subredes.
+- **T2.2** backend/db/storage.py y schema.sql: snapshots, drift.
+- **Salida**: tests/test_topology.py (7 nodos, 8 enlaces, 0 duplicados) y
+  tests/test_mock_lab.py (round trip scanner > storage > graph).
+
+### Fase 3 — Auditoria NetSec
+- **T3.1** backend/engine/auditor.py y los 5 analizadores.
+- **T3.2** backend/engine/remediation.py: plantillas de remediacion por fabricante.
+- **T3.3** backend/engine/cve_checker.py, scripts/seed_cve_db.py,
+  scripts/verify_cve_seed.py, data/advisories.json.
+- **Salida**: tests/test_auditor.py (las 18 fallas inyectadas detectadas con ID y severidad
+  exactos) y tests/test_cve_checker.py (rangos correctos, con casos negativos).
+
+### Fase 4 — API REST y Copiloto
+- **T4.1** backend/api/: rutas, middleware de seguridad, errores semanticos.
+- **T4.2** backend/copilot/: modo determinista y modo LLM BYOK compatible con OpenAI.
+- **Salida**: tests/test_api.py (200 con grafo integro, 400/404 correctos, headers).
+
+### Fase 5 — Frontend
+- **T5.1** frontend/index.html y css/styles.css (tema oscuro SOC/NOC).
+- **T5.2** frontend/js/: mapa Cytoscape, filtros, inspector por pestanas, comparador de
+  enlaces, drawer del copiloto, panel de diagnostico.
+- **Salida**: verificacion en Chrome headless con 7 nodos, sin errores de consola, y el
+  inspector abierto de forma determinista con el parametro ?select=DEVICE_ID.
+
+### Fase 6 — Verificacion integral, tests y documentacion
+- **T6.1** Suite completa en verde.
+- **T6.2** README.md con arranque en modo lab e inventario real.
+- **T6.3** Servidor en 127.0.0.1:8000 y verificacion visual con screenshot.
+- **Salida**: pytest al 100% en verde, /api/health y /api/topology en 200, screenshot
+  guardado y README revisado.
+
+---
+
+## 4. Matriz de fallas inyectadas del mock lab
+
+| ID | Falla | Ubicacion | Categoria | Severidad |
+|---|---|---|---|---|
+| F-01 | VLAN nativa de trunk 1 contra 99 | enlace 3 | incompatibility | HIGH |
+| F-02 | Allowed-VLAN divergentes | enlace 3 | incompatibility | MEDIUM |
+| F-03 | MTU 1500 contra 9000 | enlace 3 | incompatibility | MEDIUM |
+| F-04 | Velocidad y duplex divergentes | enlace 5 | incompatibility | MEDIUM |
+| F-05 | Descubrimiento asimetrico | enlace 4 | incompatibility | LOW |
+| F-06 | Timers y area OSPF divergentes | enlace 2 | incompatibility | HIGH |
+| F-07 | Subred /30 inconsistente | enlace 7 | incompatibility | HIGH |
+| F-08 | Conflicto STP PVST+ contra MSTP | enlace 3 | loop | CRITICAL |
+| F-09 | Root Bridge en switch de acceso | ACC-CISCO-02 | loop | HIGH |
+| F-10 | Acceso sin bpdu-guard ni loop-protect | ACC-ARUBA-01 | loop | MEDIUM |
+| F-11 | Ciclo L2 sin puerto bloqueado | grafo | loop | HIGH |
+| F-12 | Telnet habilitado | ACC-CISCO-02 | cli_hardening | HIGH |
+| F-13 | SNMP v2c con community publica | DIST-HUAWEI-01 | cli_hardening | HIGH |
+| F-14 | WinBox y API expuestos en WAN | BRANCH-MK-02 | cli_hardening | CRITICAL |
+| F-15 | DNS open resolver | RTR-ISP-MK01 | cli_hardening | MEDIUM |
+| F-16 | Politica any-any sin UTM ni IPS | FW-EDGE-FORTI01 | firewall_policy | CRITICAL |
+| F-17 | Administracion expuesta en WAN | FW-EDGE-FORTI01 | firewall_policy | HIGH |
+| F-18 | CVE y firmware pendiente | 5 equipos | cve_update | CRITICAL a MEDIUM |
+
+---
+
+## 5. Bitacora de avance
+
+| Fecha | Fase | Estado | Nota |
+|---|---|---|---|
+| 2026-12-15 | 0 | completada | Estructura, venv Python 3.13.14, documentos de planificacion |
