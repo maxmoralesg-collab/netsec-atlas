@@ -1,0 +1,6 @@
+Cisco IOS XE Software, Version 17.6.3
+Cisco IOS Software [Amsterdam], Catalyst L3 Switch Series (CAT9K_IOSXE) Software
+Copyright (c) 1986-2023 by Cisco Systems, Inc.
+Compiled Tue 14-Mar-23 07:12 by mcpre
+Model Number                       : WS-C9300-24T
+System Serial Number               : FCW2140L0AB

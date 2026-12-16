@@ -1,0 +1,8 @@
+Version: FortiGate-200F v7.2.4,build2573,240219 (GA)
+Security Level: 3
+Firmware Signature: 3
+Serial-Number: FGVMEV0123456789
+Host Name: FW-EDGE-FORTI01
+Operation Mode: NAT
+Current virtual domain: root
+System time: Tue Nov 20 10:12:44 2023

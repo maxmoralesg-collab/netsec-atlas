@@ -1,0 +1,4 @@
+Local Intf  Neighbor Sys Name  Neighbor Port  Neighbor IP
+1/1/49      DIST-HUAWEI-01    XGE1/0/23      10.20.0.53
+1/1/50      ACC-CISCO-02      GigabitEthernet0/24  10.20.0.52
+1/1/51      BRANCH-MK-02      ether2         10.20.0.55

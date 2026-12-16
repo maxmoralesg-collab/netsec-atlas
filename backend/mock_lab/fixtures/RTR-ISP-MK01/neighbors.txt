@@ -1,0 +1,2 @@
+ 0 interface=ether1 address=203.0.113.10 identity="FW-EDGE-FORTI01" platform="Fortinet" version="7.2.4"
+ 1 interface=sfp-sfpplus1 address=198.51.100.1 identity="CORE-CISCO-01" platform="Cisco IOS XE" version="17.6.3"

@@ -1,0 +1,39 @@
+hostname ACC-CISCO-02
+!
+version 15.2
+!
+interface GigabitEthernet0/24
+ description TO-ACC-ARUBA-01
+ switchport mode access
+ switchport access vlan 10
+ speed 1000
+ duplex full
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+!
+interface GigabitEthernet0/23
+ description TO-BRANCH-MK-02
+ no switchport
+ ip address 192.0.2.1 255.255.255.252
+!
+interface GigabitEthernet0/22
+ description TO-CORE-CISCO-01
+ switchport mode access
+ switchport access vlan 10
+ speed 1000
+ duplex full
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+!
+spanning-tree vlan 10 priority 4096
+!
+lldp run
+cdp run
+!
+ip routing
+!
+line vty 0 4
+ login local
+ transport input telnet
+!
+end

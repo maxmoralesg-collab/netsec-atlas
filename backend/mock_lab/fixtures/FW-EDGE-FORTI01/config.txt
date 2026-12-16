@@ -1,0 +1,56 @@
+config system global
+    set hostname "FW-EDGE-FORTI01"
+    set timezone "04"
+end
+config system interface
+    edit "wan1"
+        set vdom "root"
+        set ip 203.0.113.10 255.255.255.252
+        set allowaccess ping https ssh
+        set type physical
+        set snmp-index 2
+    next
+    edit "core-uplink"
+        set vdom "root"
+        set ip 198.51.100.2 255.255.255.252
+        set allowaccess ping
+        set type physical
+        set snmp-index 3
+    next
+    edit "dmz"
+        set vdom "root"
+        set ip 10.10.10.1 255.255.255.0
+        set allowaccess ping https
+        set type physical
+        set snmp-index 4
+    next
+end
+config firewall policy
+    edit 1
+        set name "any-any"
+        set srcintf "any"
+        set dstintf "any"
+        set srcaddr "all"
+        set dstaddr "all"
+        set action "accept"
+        set schedule "always"
+        set service "ALL"
+        set nat "enable"
+        set logtraffic "all"
+    next
+    edit 2
+        set name "admin-wan"
+        set srcintf "any"
+        set dstintf "wan1"
+        set srcaddr "all"
+        set dstaddr "all"
+        set action "accept"
+        set schedule "always"
+        set service "HTTP HTTPS SSH"
+        set nat "enable"
+    next
+end
+config system dns
+    set primary 8.8.8.8
+    set secondary 1.1.1.1
+end

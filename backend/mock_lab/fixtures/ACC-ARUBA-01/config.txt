@@ -1,0 +1,45 @@
+hostname ACC-ARUBA-01
+!
+version 10.10.0002
+!
+vlan 10
+vlan 20
+vlan 30
+!
+interface 1/1/49
+   description TO-DIST-HUAWEI-01
+   no shutdown
+   mtu 1500
+   speed 1000
+   duplex full
+   vlan trunk native 1
+   vlan trunk allowed 10,20
+   spanning-tree mode rstp
+   spanning-tree bpdu-guard enable
+!
+interface 1/1/50
+   description TO-ACC-CISCO-02
+   no shutdown
+   vlan 10
+   speed auto
+   duplex half
+   spanning-tree mode rstp
+   spanning-tree bpdu-guard enable
+!
+interface 1/1/51
+   description TO-BRANCH-MK-02
+   no shutdown
+   vlan 10
+   spanning-tree mode rstp
+   spanning-tree portfast
+   spanning-tree bpdu-guard enable
+!
+interface 1/1/48
+   description ACCESO-PABELLERO
+   no shutdown
+   vlan 20
+   spanning-tree mode rstp
+   spanning-tree portfast
+!
+spanning-tree mode rstp
+!

@@ -1,0 +1,263 @@
+{
+  "name": " chile_corp_topology",
+  "description": "Topologia corporativa chilena simulada: 7 equipos reales de 5 marcas con fallas inyectadas.",
+  "site": "Santiago y sucursales",
+  "devices": [
+    {
+      "id": "FW-EDGE-FORTI01",
+      "vendor": "fortinet",
+      "model": "FortiGate 200F",
+      "os_name": "FortiOS",
+      "os_version": "7.2.4",
+      "role": "firewall",
+      "mgmt_ip": "198.51.100.10",
+      "site": "SANTIAGO-CENTRO"
+    },
+    {
+      "id": "RTR-ISP-MK01",
+      "vendor": "mikrotik",
+      "model": "CCR2004-1G-12S+2XS",
+      "os_name": "RouterOS",
+      "os_version": "7.12",
+      "role": "router",
+      "mgmt_ip": "198.51.100.11",
+      "site": "SANTIAGO-CENTRO"
+    },
+    {
+      "id": "CORE-CISCO-01",
+      "vendor": "cisco",
+      "model": "Catalyst 9300",
+      "os_name": "IOS-XE",
+      "os_version": "17.6.3",
+      "role": "core_switch",
+      "mgmt_ip": "198.51.100.12",
+      "site": "SANTIAGO-CENTRO"
+    },
+    {
+      "id": "DIST-HUAWEI-01",
+      "vendor": "huawei",
+      "model": "S5735-L48T4X-A1",
+      "os_name": "VRP",
+      "os_version": "8.180",
+      "role": "distribution_switch",
+      "mgmt_ip": "198.51.100.13",
+      "site": "CONCEPCION"
+    },
+    {
+      "id": "ACC-ARUBA-01",
+      "vendor": "aruba",
+      "model": "CX 6200F",
+      "os_name": "AOS-CX",
+      "os_version": "10.10.0002",
+      "role": "access_switch",
+      "mgmt_ip": "198.51.100.14",
+      "site": "CONCEPCION"
+    },
+    {
+      "id": "ACC-CISCO-02",
+      "vendor": "cisco",
+      "model": "Catalyst 2960X",
+      "os_name": "IOS",
+      "os_version": "15.2",
+      "role": "access_switch",
+      "mgmt_ip": "198.51.100.15",
+      "site": "CONCEPCION"
+    },
+    {
+      "id": "BRANCH-MK-02",
+      "vendor": "mikrotik",
+      "model": "RB5009UG+S+",
+      "os_name": "RouterOS",
+      "os_version": "7.10",
+      "role": "branch_router",
+      "mgmt_ip": "198.51.100.16",
+      "site": "TALCA"
+    }
+  ],
+  "links": [
+    {
+      "a": "FW-EDGE-FORTI01",
+      "a_interface": "wan1",
+      "b": "RTR-ISP-MK01",
+      "b_interface": "ether1",
+      "layer": "L3"
+    },
+    {
+      "a": "RTR-ISP-MK01",
+      "a_interface": "sfp-sfpplus1",
+      "b": "CORE-CISCO-01",
+      "b_interface": "TenGigabitEthernet1/1/1",
+      "layer": "L3"
+    },
+    {
+      "a": "CORE-CISCO-01",
+      "a_interface": "GigabitEthernet1/0/24",
+      "b": "DIST-HUAWEI-01",
+      "b_interface": "XGE1/0/24",
+      "layer": "L2"
+    },
+    {
+      "a": "DIST-HUAWEI-01",
+      "a_interface": "XGE1/0/23",
+      "b": "ACC-ARUBA-01",
+      "b_interface": "1/1/49",
+      "layer": "L2"
+    },
+    {
+      "a": "ACC-ARUBA-01",
+      "a_interface": "1/1/50",
+      "b": "ACC-CISCO-02",
+      "b_interface": "GigabitEthernet0/24",
+      "layer": "L2"
+    },
+    {
+      "a": "ACC-ARUBA-01",
+      "a_interface": "1/1/51",
+      "b": "BRANCH-MK-02",
+      "b_interface": "ether2",
+      "layer": "L2"
+    },
+    {
+      "a": "ACC-CISCO-02",
+      "a_interface": "GigabitEthernet0/23",
+      "b": "BRANCH-MK-02",
+      "b_interface": "ether3",
+      "layer": "L3"
+    },
+    {
+      "a": "CORE-CISCO-01",
+      "a_interface": "TenGigabitEthernet1/1/2",
+      "b": "ACC-CISCO-02",
+      "b_interface": "GigabitEthernet0/22",
+      "layer": "L2"
+    }
+  ],
+  "injected_faults": [
+    {
+      "id": "F-01",
+      "rule": "link.native_vlan_mismatch",
+      "category": "incompatibility",
+      "severity": "HIGH",
+      "link": "CORE-CISCO-01~DIST-HUAWEI-01"
+    },
+    {
+      "id": "F-02",
+      "rule": "link.allowed_vlan_mismatch",
+      "category": "incompatibility",
+      "severity": "MEDIUM",
+      "link": "CORE-CISCO-01~DIST-HUAWEI-01"
+    },
+    {
+      "id": "F-03",
+      "rule": "link.mtu_mismatch",
+      "category": "incompatibility",
+      "severity": "MEDIUM",
+      "link": "CORE-CISCO-01~DIST-HUAWEI-01"
+    },
+    {
+      "id": "F-04",
+      "rule": "link.speed_duplex_mismatch",
+      "category": "incompatibility",
+      "severity": "MEDIUM",
+      "link": "ACC-ARUBA-01~ACC-CISCO-02"
+    },
+    {
+      "id": "F-05",
+      "rule": "link.asymmetric_discovery",
+      "category": "incompatibility",
+      "severity": "LOW",
+      "link": "DIST-HUAWEI-01~ACC-ARUBA-01"
+    },
+    {
+      "id": "F-06",
+      "rule": "link.ospf_mismatch",
+      "category": "incompatibility",
+      "severity": "HIGH",
+      "link": "RTR-ISP-MK01~CORE-CISCO-01"
+    },
+    {
+      "id": "F-07",
+      "rule": "link.subnet_mismatch",
+      "category": "incompatibility",
+      "severity": "HIGH",
+      "link": "ACC-CISCO-02~BRANCH-MK-02"
+    },
+    {
+      "id": "F-08",
+      "rule": "stp.mode_conflict",
+      "category": "loop",
+      "severity": "CRITICAL",
+      "link": "CORE-CISCO-01~DIST-HUAWEI-01"
+    },
+    {
+      "id": "F-09",
+      "rule": "stp.access_switch_is_root",
+      "category": "loop",
+      "severity": "HIGH",
+      "device": "ACC-CISCO-02"
+    },
+    {
+      "id": "F-10",
+      "rule": "stp.access_port_without_protection",
+      "category": "loop",
+      "severity": "MEDIUM",
+      "device": "ACC-ARUBA-01"
+    },
+    {
+      "id": "F-11",
+      "rule": "l2.cycle_without_blocked_port",
+      "category": "loop",
+      "severity": "HIGH",
+      "scope": "graph"
+    },
+    {
+      "id": "F-12",
+      "rule": "cli.telnet_enabled",
+      "category": "cli_hardening",
+      "severity": "HIGH",
+      "device": "ACC-CISCO-02"
+    },
+    {
+      "id": "F-13",
+      "rule": "cli.snmp_weak_community",
+      "category": "cli_hardening",
+      "severity": "HIGH",
+      "device": "DIST-HUAWEI-01"
+    },
+    {
+      "id": "F-14",
+      "rule": "cli.management_exposed_on_wan",
+      "category": "cli_hardening",
+      "severity": "CRITICAL",
+      "device": "BRANCH-MK-02"
+    },
+    {
+      "id": "F-15",
+      "rule": "cli.open_dns_resolver",
+      "category": "cli_hardening",
+      "severity": "MEDIUM",
+      "device": "RTR-ISP-MK01"
+    },
+    {
+      "id": "F-16",
+      "rule": "fw.any_any_policy",
+      "category": "firewall_policy",
+      "severity": "CRITICAL",
+      "device": "FW-EDGE-FORTI01"
+    },
+    {
+      "id": "F-17",
+      "rule": "fw.admin_exposed_on_wan",
+      "category": "firewall_policy",
+      "severity": "HIGH",
+      "device": "FW-EDGE-FORTI01"
+    },
+    {
+      "id": "F-18",
+      "rule": "cve.vulnerable_or_outdated",
+      "category": "cve_update",
+      "severity": "CRITICAL",
+      "scope": "multiple"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+! show lldp neighbors detail
+Device ID: DIST-HUAWEI-01
+Entry address(es):
+  IP address: 10.20.0.53
+Interface: GigabitEthernet1/0/24,  Port ID: XGE1/0/24
+!
+! show lldp neighbors detail
+Device ID: RTR-ISP-MK01
+Entry address(es):
+  IP address: 198.51.100.2
+Interface: TenGigabitEthernet1/1/1,  Port ID: sfp-sfpplus1
+!
+! show cdp neighbors detail
+Device ID: ACC-CISCO-02.acc-cisco-02
+Entry address(es):
+  IP address: 10.20.0.52
+Platform: cisco WS-C2960X,  Capabilities: Switch IGMP
+Interface: TenGigabitEthernet1/1/2,  Port ID (outgoing port): GigabitEthernet0/22
+!

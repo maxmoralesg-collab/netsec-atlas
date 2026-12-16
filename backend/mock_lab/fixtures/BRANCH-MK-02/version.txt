@@ -1,0 +1,7 @@
+                   uptime: 3d4h5m6s
+                  version: 7.10 (stable)
+               build-time: Jun/15/2023 10:12:44
+           free-memory: 96.4MiB
+                cpu-load: 7%
+           board-name: RB5009UG+S+
+                 serial-number: XK7D8E9F0G

@@ -1,0 +1,4 @@
+Chassis id: RTR-ISP-MK01
+Remote system: RTR-ISP-MK01
+Port: ether1
+IP: 203.0.113.11

@@ -1,0 +1,2 @@
+Interface       Neighbor ID     NE VLAN   TIME   TYPE
+XGE1/0/24       CORE-CISCO-01    1         120    LLDP

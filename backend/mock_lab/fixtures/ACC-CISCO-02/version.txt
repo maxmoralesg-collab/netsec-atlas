@@ -1,0 +1,3 @@
+Cisco IOS Software, 2960X Software (C2960X-UNIVERSALK9-M), Version 15.2(4)E10, RELEASE SOFTWARE (fc2)
+Model Number                       : WS-C2960X-48FPD-L
+System Serial Number               : FOC1943X0KL

@@ -1,0 +1,40 @@
+!
+sysname DIST-HUAWEI-01
+!
+vlan batch 10 20 30 99
+!
+interface Vlanif10
+ ip address 10.20.10.1 255.255.255.0
+!
+interface XGE1/0/23
+ description TO-ACC-ARUBA-01
+ port link-type trunk
+ port trunk allow-pass vlan 10 20
+ port mtu 1500
+ speed 1000
+ duplex full
+ stp mode mstp
+ lldp disable
+!
+interface XGE1/0/24
+ description TO-CORE-CISCO-01
+ port link-type trunk
+ port trunk allow-pass vlan 1 10 99 30
+ port trunk pvid vlan 99
+ port mtu 9000
+ speed 1000
+ duplex full
+ stp mode mstp
+!
+interface GigabitEthernet0/0/1
+ description GESTION
+ port link-type access
+ port default vlan 99
+ stp mode rstp
+ stp edged-port enable
+!
+snmp-agent community read public
+!
+lldp enable
+!
+return

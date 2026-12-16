@@ -1,0 +1,29 @@
+# 2023-11-20 09:00:00 by RouterOS 7.12
+/interface bridge
+add name=bridge1 vlan-filtering=no
+/interface ethernet
+add name=ether1 mtu=1500 advertise-speed=1Gbps comment="WAN ISP"
+add name=sfp-sfpplus1 mtu=1500 advertise-speed=1Gbps comment="UPLINK CORE-CISCO-01"
+/interface vlan
+add name=vlan10 interface=bridge1 vlan-id=10
+/ip address
+add address=203.0.113.11/30 interface=ether1 network=203.0.113.10
+add address=198.51.100.2/30 interface=sfp-sfpplus1 network=198.51.100.0
+/ip dns
+set allow-remote-requests=yes servers=8.8.8.8,1.1.1.1
+/ip firewall filter
+add chain=input action=accept protocol=icmp
+add chain=input action=drop in-interface=ether1 protocol=tcp dst-port=8291,8728
+/ip neighbor
+add interface=ether1 address=203.0.113.10 identity="FW-EDGE-FORTI01" platform="Fortinet" version="7.2.4"
+add interface=sfp-sfpplus1 address=198.51.100.1 identity="CORE-CISCO-01" platform="Cisco IOS XE" version="17.6.3"
+/ip route
+add dst-address=0.0.0.0/0 gateway=203.0.113.10 distance=1
+/routing ospf instance
+add name=default-v2 area=0.0.0.0 hello-interval=30s dead-interval=120s
+/routing ospf interface-template
+add interface=sfp-sfpplus1 area=0.0.0.0 priority=1
+/system identity
+set name=RTR-ISP-MK01
+/system resource
+print

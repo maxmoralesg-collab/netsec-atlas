@@ -1,0 +1,55 @@
+hostname CORE-CISCO-01
+!
+version 17.6.3
+!
+vlan 10
+ name USUARIOS
+vlan 20
+ name LAB
+!
+interface TenGigabitEthernet1/1/1
+ description UPLINK-RTR-ISP-MK01
+ no switchport
+ ip address 198.51.100.1 255.255.255.252
+ ip ospf network point-to-point
+ ip ospf timer hello 10
+ ip ospf timer dead 40
+!
+interface GigabitEthernet1/0/24
+ description UPLINK-DIST-HUAWEI-01
+ switchport trunk allowed vlan 1,10,20,30
+ switchport trunk native vlan 1
+ switchport mode trunk
+ speed 1000
+ duplex full
+ mtu 1500
+!
+interface TenGigabitEthernet1/1/2
+ description UPLINK-ACC-CISCO-02
+ switchport mode access
+ switchport access vlan 10
+ speed 1000
+ duplex full
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+!
+interface GigabitEthernet1/0/23
+ description ACCESO-LAB-PISO-3
+ switchport mode access
+ switchport access vlan 20
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+!
+spanning-tree mode pvst
+spanning-tree extend system-id
+!
+ip routing
+!
+lldp run
+cdp run
+!
+router ospf 1
+ router-id 10.20.0.1
+ network 198.51.100.0 0.0.0.3 area 0.0.0.10
+!
+end

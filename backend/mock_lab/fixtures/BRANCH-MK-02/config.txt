@@ -1,0 +1,20 @@
+# 2023-11-20 09:00:00 by RouterOS 7.10
+/interface bridge
+add name=bridge1 vlan-filtering=no
+/interface ethernet
+add name=ether1 mtu=1500 advertise-speed=1Gbps comment="WAN ISP"
+add name=ether2 mtu=1500 advertise-speed=1Gbps comment="UPLINK ACC-ARUBA-01"
+add name=ether3 mtu=1500 advertise-speed=1Gbps comment="UPLINK ACC-CISCO-02"
+/interface bridge port
+add interface=ether2 bridge=bridge1 pvid=10
+/ip address
+add address=192.0.2.5/30 interface=ether3 network=192.0.2.4
+/ip firewall filter
+add chain=input action=accept in-interface=ether1 protocol=tcp dst-port=8291,8728 comment="ADMIN WINBOX+API"
+add chain=input action=drop in-interface=ether1 protocol=tcp dst-port=22
+/system identity
+set name=BRANCH-MK-02
+/ip service
+add name=winbox disabled=no port=8291
+add name=api disabled=no port=8728
+add name=www-ssl disabled=yes port=443

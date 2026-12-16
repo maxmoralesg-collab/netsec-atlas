@@ -1,0 +1,19 @@
+! show lldp neighbors detail
+Device ID: ACC-ARUBA-01
+Entry address(es):
+  IP address: 10.20.0.51
+Interface: GigabitEthernet0/24,  Port ID: 1/1/50
+!
+! show cdp neighbors detail
+Device ID: BRANCH-MK-02.branch-mk-02
+Entry address(es):
+  IP address: 10.20.0.55
+Platform: MikroTik RB5009,  Capabilities: Router
+Interface: GigabitEthernet0/23,  Port ID (outgoing port): ether3
+!
+! show lldp neighbors detail
+Device ID: CORE-CISCO-01
+Entry address(es):
+  IP address: 10.20.0.1
+Interface: GigabitEthernet0/22,  Port ID: TenGigabitEthernet1/1/2
+!

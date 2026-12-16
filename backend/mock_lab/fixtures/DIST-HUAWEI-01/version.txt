@@ -1,0 +1,5 @@
+Huawei Versatile Routing Platform Software
+VRP (R) software, Version 8.180 (V800R018C00SPC300)
+Copyright (C) 2012-2023 Huawei Technologies Co., Ltd.
+HUAWEI S5735-L48T4X-A1 Routing Switch uptime is 21 weeks, 3 days
+Patch Version: SPC300

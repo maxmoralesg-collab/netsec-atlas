@@ -1,0 +1,7 @@
+                   uptime: 21w3d4h5m
+                  version: 7.12 (stable)
+               build-time: Nov/09/2023 11:03:32
+           free-memory: 213.4MiB
+                cpu-load: 3%
+           board-name: CCR2004-1G-12S+2XS
+                 serial-number: H4F5A6B7C8
