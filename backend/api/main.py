@@ -32,11 +32,11 @@ FRONTEND_DIR = PROJECT_ROOT / "frontend"
 # El hash sha256 corresponde a la unica hoja de estilos que inyecta Cytoscape
 # (".__________cytoscape_container { position: relative; }"). Se autoriza ese valor
 # concreto para no tener que ceder con 'unsafe-inline'.
-CYTOSTOSCOPE_STYLE_HASH = "sha256-pgvDUBa4IjFA2yuSJ2cqcyxmNYJMborsd0ORcRv9vw8="
+CYTOSTOSCAPE_STYLE_HASH = "sha256-pgvDUBa4IjFA2yuSJ2cqcyxmNYJMborsd0ORcRv9vw8="
 
 CSP = (
     "default-src 'self'; script-src 'self'; "
-    f"style-src 'self' '{CYTOSTOSCOPE_STYLE_HASH}'; "
+    f"style-src 'self' '{CYTOSTOSCAPE_STYLE_HASH}'; "
     "img-src 'self' data:; "
     "connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; "
     "form-action 'self'; object-src 'none'"
