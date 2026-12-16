@@ -33,6 +33,14 @@ py -3.13 -m venv .venv
 Luego abre http://127.0.0.1:8000/ en el navegador. El mapa se dibuja solo: al arrancar, la
 API ejecuta un escaneo del laboratorio si no existe un snapshot previo.
 
+Si el puerto 8000 ya esta ocupado por otro servicio local, usa otro puerto:
+
+~~~
+.venv/Scripts/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8010
+~~~
+
+o define NETSEC_PORT=8010 en el archivo .env. El puerto por defecto es 8000.
+
 ### Base local de CVEs
 
 La semilla en data/cve_seed.json se genero consultando la API oficial NVD 2.0 y el catalogo
@@ -61,7 +69,7 @@ Copy-Item inventory.example.yaml inventory.yaml
 Copy-Item .env.example .env
 ~~~
 
-   .env.example ya trae los nombres de variablereserved para cada equipo:
+   .env.example ya trae los nombres de variables reservadas para cada equipo:
 
 ~~~
 NETSEC_DEV_FW01_USER=admin
@@ -163,7 +171,11 @@ Documentacion interactiva: http://127.0.0.1:8000/api/docs
 - **Sanitizado de secretos**: password, secret, pre-shared-key, community, PSK y hashes
   tipo 7 quedan como ***REDACTED*** antes de persistir, mostrar o enviar al LLM.
 - **Cabeceras de seguridad** en la API: CSP restrictiva sin unsafe-inline, nosniff,
-  frame-ancestors none y validacion del header Origin en los POST.
+  frame-ancestors none y validacion del header Origin en los POST: una peticion que
+  modifica estado y llega con un Origin distinto al del servidor se responde con 403.
+- **CSP sin excepciones**: la unica hoja de estilos que inyecta Cytoscape
+  (`.__________cytoscape_container { position: relative; }`) se autoriza con su hash
+  sha256, nunca con 'unsafe-inline'.
 - **XSS**: el frontend inserta todo dato dinamico con textContent o con el helper
   escapeHtml de frontend/js/api.js.
 
@@ -182,7 +194,7 @@ backend/api/         FastAPI: rutas, middleware de seguridad, manejo de errores
 backend/copilot/     modo determinista y modo LLM BYOK
 frontend/            index.html, css, js (ES Modules), vendor/cytoscape.min.js
 scripts/             seed_cve_db.py, verify_cve_seed.py
-tests/               suite pytest (215+ casos)
+tests/               suite pytest (231 casos, incluida la validacion del frontend)
 data/                cve_seed.json (verificada contra NVD) y advisories.json
 ~~~
 
@@ -190,22 +202,47 @@ data/                cve_seed.json (verificada contra NVD) y advisories.json
 
 ## 8. Verificacion visual
 
+Levanta el servidor y comprueba la API:
+
 ~~~
 .venv/Scripts/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
-chrome --headless=new --disable-gpu --no-sandbox --virtual-time-budget=8000 --dump-dom http://127.0.0.1:8000/
-chrome --headless=new --disable-gpu --no-sandbox --window-size=1600,1000 --virtual-time-budget=8000 --screenshot=artifacts/topology.png http://127.0.0.1:8000/
+Invoke-RestMethod -Uri http://127.0.0.1:8000/api/health -TimeoutSec 3
 ~~~
 
-El panel de diagnostico expone data-nodes, data-links, data-alerts y data-errors para
-aserciones automaticas. Con el parametro ?select=ACC-CISCO-02 el inspector abre de forma
-determinista sobre ese equipo.
+La verificacion visual automatizada se hace con Chrome headless por CDP (DevTools
+Protocol). **Chrome 159 ya no acepta los targets de linea de comandos** `--dump-dom` ni
+`--screenshot`: falla con "Multiple targets are not supported in headless mode". El
+procedimiento vigente es lanzar el navegador con depuracion remota y controlarlo por
+WebSocket:
+
+~~~
+chrome --headless --remote-debugging-port=9222 --user-data-dir=artifacts/chrome-cdp-profile
+~~~
+
+Con el navegador escuchando en el puerto 9222 se leen los atributos del panel de
+diagnostico y se capturan pantallas. Estos son los atributos que el frontend expone para
+las aserciones automaticas:
+
+| Elemento | Atributo | Valor esperado |
+|---|---|---|
+| #diagnostics | data-nodes | 7 |
+| #diagnostics | data-links | 8 |
+| #diagnostics | data-alerts | 30 |
+| #diagnostics | data-errors | 0 |
+| #diagnostics | data-ready | true |
+| #inspector | data-inspector-open | true con ?select=ACC-CISCO-02 |
+| #config-viewer | data-rendered | true tras abrir la pestana Configuracion CLI |
+
+Ultima ejecucion (Chrome 159.0.8154.58, 1600x1000): 7 nodos, 8 enlaces, 30 alertas, 0
+errores, sin excepciones de JavaScript y sin avisos de CSP. Las capturas quedan en
+artifacts/topology.png y artifacts/inspector.png.
 
 ---
 
 ## 9. Alcance
 
 - El modo real esta implementado (API nativa, NETCONF y SSH) pero **no fue validado contra
-  hardware fisico**: la entrega certify el modo mock_lab al 100%.
+  hardware fisico**: la entrega certifica el modo mock_lab al 100%.
 - Palo Alto PAN-OS queda como punto de extension (driver registrado, sin transporte).
 - SNMPv3 no se implementa.
 - La remediacion es orientativa: el operador la valida antes de aplicarla.

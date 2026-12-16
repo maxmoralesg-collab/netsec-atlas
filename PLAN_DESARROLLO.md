@@ -135,3 +135,26 @@ data/          cve_seed.json (generado), advisories.json
 | Fecha | Fase | Estado | Nota |
 |---|---|---|---|
 | 2026-12-15 | 0 | completada | Estructura, venv Python 3.13.14, documentos de planificacion |
+| 2026-12-15 | 1 | completada | Safety harness de solo lectura, 5 drivers Top-5 con sus transportes, laboratorio de 7 equipos |
+| 2026-12-15 | 2 | completada | Correlacion de enlaces por par de dispositivos, inferencia L2/L3, subredes, persistencia SQLite con WAL y drift |
+| 2026-12-15 | 3 | completada | Registro F-01..F-18 con los 5 analizadores, remediacion por fabricante, verificador de CVEs con rangos NVD y KEV |
+| 2026-12-15 | 4 | completada | API FastAPI con cabeceras de seguridad y errores semanticos, copiloto determinista y BYOK compatible con OpenAI |
+| 2026-12-15 | 5 | completada | Mapa Cytoscape, inspector por pestanas, panel de alertas, drawer del copiloto y panel de diagnostico |
+| 2026-12-15 | 6 | completada | Suite pytest en verde (231 casos), README y verificacion visual en Chrome headless por CDP |
+
+### 5.1 Correcciones detectadas en la verificacion de Fase 6
+
+Aplicadas al abrir la interfaz en un navegador real, con su propio commit:
+
+- `backend/main.py` no exportaba `app`: el comando de arranque documentado fallaba con
+  "Attribute app not found in module backend.main". Ahora reexporta la instancia y sirve
+  con `uvicorn backend.main:app` o con `python -m backend.main`.
+- La validacion del header `Origin` en los POST estaba documentada pero no implementada.
+  Ahora una peticion que modifica estado con un origen distinto al del servidor responde 403.
+- Los seis modulos ES del frontend empezaban con un docstring de Python (`"""..."""`), que es
+  sintaxis invalida en JavaScript: el mapa no se dibujaba nunca. Tambien se corrigio el uso
+  de `interface` como identificador, que es palabra reservada en modo estricto.
+- Cytoscape inyecta una hoja de estilos que la CSP bloqueaba. Se autoriza con su hash
+  sha256 en lugar de ceder con 'unsafe-inline'.
+- `tests/test_frontend.py` agrega 9 casos que validan la sintaxis de los modulos ES con
+  `node --check`, la ausencia de script y estilo inline, el grafo de imports y el hash de la CSP.
