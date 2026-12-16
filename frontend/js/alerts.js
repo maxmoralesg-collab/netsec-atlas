@@ -1,5 +1,4 @@
-"""Panel de alertas y filtros rapidos."""
-
+// Panel de alertas y filtros rapidos.
 import { el } from "./api.js";
 
 const CATEGORIES = [

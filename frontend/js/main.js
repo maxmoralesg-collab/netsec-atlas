@@ -1,5 +1,4 @@
-"""Orquestacion del frontend de NetSec Atlas."""
-
+// Orquestacion del frontend de NetSec Atlas.
 import { getJson, postJson } from "./api.js";
 import { AlertsPanel } from "./alerts.js";
 import { CopilotDrawer } from "./copilot.js";

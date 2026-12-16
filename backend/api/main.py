@@ -14,6 +14,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from urllib.parse import urlsplit
 
 from ..core.config import get_settings
 from ..core.logging import configure_logging, get_logger
@@ -28,8 +29,15 @@ LOGGER = get_logger(__name__)
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 FRONTEND_DIR = PROJECT_ROOT / "frontend"
 
+# El hash sha256 corresponde a la unica hoja de estilos que inyecta Cytoscape
+# (".__________cytoscape_container { position: relative; }"). Se autoriza ese valor
+# concreto para no tener que ceder con 'unsafe-inline'.
+CYTOSTOSCOPE_STYLE_HASH = "sha256-pgvDUBa4IjFA2yuSJ2cqcyxmNYJMborsd0ORcRv9vw8="
+
 CSP = (
-    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+    "default-src 'self'; script-src 'self'; "
+    f"style-src 'self' '{CYTOSTOSCOPE_STYLE_HASH}'; "
+    "img-src 'self' data:; "
     "connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; "
     "form-action 'self'; object-src 'none'"
 )
@@ -43,6 +51,36 @@ SECURITY_HEADERS = {
     "Cross-Origin-Opener-Policy": "same-origin",
     "X-XSS-Protection": "0",
 }
+
+STATE_CHANGING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+def apply_security_headers(response):
+    """Anade las cabeceras de seguridad a cualquier respuesta de la API."""
+    for header, value in SECURITY_HEADERS.items():
+        response.headers[header] = value
+    return response
+
+
+def origin_is_allowed(request: Request) -> bool:
+    """Valida el header Origin en las peticiones que modifican estado.
+
+    Sin header Origin se acepta la peticion: llega desde un cliente no navegador
+    (PowerShell, curl, scripts) y no puede ser un ataque CSRF desde el navegador.
+    Con header, solo se admite el mismo origen que sirve la API.
+    """
+    origin = request.headers.get("origin")
+    if not origin:
+        return True
+    if origin == "null":
+        return False
+    host = request.headers.get("host")
+    if not host:
+        return False
+    parsed = urlsplit(origin)
+    if parsed.scheme not in {"http", "https"}:
+        return False
+    return parsed.netloc.lower() == host.lower()
 
 
 @asynccontextmanager
@@ -87,11 +125,24 @@ def create_app() -> FastAPI:
     )
 
     @app.middleware("http")
+    async def origin_guard(request: Request, call_next):
+        """Bloquea el envio desde paginas de otro origen hacia las rutas POST."""
+        if request.method in STATE_CHANGING_METHODS and not origin_is_allowed(request):
+            return apply_security_headers(
+                JSONResponse(
+                    status_code=403,
+                    content={
+                        "detail": "Origen no permitido para una peticion que modifica estado",
+                        "status_code": 403,
+                    },
+                )
+            )
+        return await call_next(request)
+
+    @app.middleware("http")
     async def security_headers(request: Request, call_next):
         response = await call_next(request)
-        for header, value in SECURITY_HEADERS.items():
-            response.headers[header] = value
-        return response
+        return apply_security_headers(response)
 
     @app.exception_handler(StarletteHTTPException)
     async def http_exception_handler(request: Request, exc: StarletteHTTPException):
@@ -119,13 +170,15 @@ def create_app() -> FastAPI:
     async def unhandled_exception_handler(request: Request, exc: Exception):
         correlation_id = f"err-{id(exc)}"
         LOGGER.error("Error no controlado [%s] en %s", correlation_id, request.url.path)
-        return JSONResponse(
-            status_code=500,
-            content={
-                "detail": "Error interno. Revisa el log del servidor para el detalle.",
-                "correlation_id": correlation_id,
-                "status_code": 500,
-            },
+        return apply_security_headers(
+            JSONResponse(
+                status_code=500,
+                content={
+                    "detail": "Error interno. Revisa el log del servidor para el detalle.",
+                    "correlation_id": correlation_id,
+                    "status_code": 500,
+                },
+            )
         )
 
     app.include_router(topology_router)

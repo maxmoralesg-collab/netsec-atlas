@@ -1,9 +1,7 @@
-"""Cliente HTTP del frontend y utilidades de escape.
-
-Todo dato dinamico se inserta con textContent o con el helper escapeHtml: nunca se
-concatena HTML sin escapar (los scripts de los proveedores tampoco lo hacen).
-"""
-
+// Cliente HTTP del frontend y utilidades de escape.
+// 
+// Todo dato dinamico se inserta con textContent o con el helper escapeHtml: nunca se
+// concatena HTML sin escapar (los scripts de los proveedores tampoco lo hacen).
 export function escapeHtml(value) {
   return String(value ?? "")
     .replace(/&/g, "&amp;")

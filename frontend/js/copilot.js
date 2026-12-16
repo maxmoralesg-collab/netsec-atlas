@@ -1,5 +1,4 @@
-"""Drawer del copiloto NetSec."""
-
+// Drawer del copiloto NetSec.
 import { el, postJson } from "./api.js";
 
 export class CopilotDrawer {

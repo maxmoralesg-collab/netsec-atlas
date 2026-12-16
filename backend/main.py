@@ -1,11 +1,16 @@
 """Punto de entrada de NetSec Atlas.
 
-Ejecuta el servidor en 127.0.0.1:8000 con un solo worker (requisito en Windows).
+Sirve la API y el frontend estatico en 127.0.0.1 con un solo proceso (requisito en
+Windows). La instancia ``app`` se reexporta para que funcionen tanto
+``uvicorn backend.main:app`` como ``python -m backend.main``.
 """
 
 from __future__ import annotations
 
+from .api.main import app
 from .core.config import get_settings
+
+__all__ = ["app", "main"]
 
 
 def main() -> None:
@@ -13,10 +18,9 @@ def main() -> None:
 
     settings = get_settings()
     uvicorn.run(
-        "backend.main:app",
+        app,
         host=settings.host,
         port=settings.port,
-        workers=1,
         log_level="info",
     )
 

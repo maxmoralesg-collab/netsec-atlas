@@ -1,5 +1,4 @@
-"""Inspector lateral de dispositivos y enlaces."""
-
+// Inspector lateral de dispositivos y enlaces.
 import { el } from "./api.js";
 
 const TABS = [
@@ -135,24 +134,24 @@ export class Inspector {
         head.appendChild(el("th", null, title));
       });
       table.appendChild(head);
-      (detail.interfaces || []).forEach((interface) => {
+      (detail.interfaces || []).forEach((iface) => {
         const row = el("tr");
-        row.appendChild(el("td", null, interface.name));
-        row.appendChild(el("td", null, interface.mode));
+        row.appendChild(el("td", null, iface.name));
+        row.appendChild(el("td", null, iface.mode));
         row.appendChild(
           el(
             "td",
             null,
-            interface.native_vlan === null || interface.native_vlan === undefined
+            iface.native_vlan === null || iface.native_vlan === undefined
               ? "—"
-              : String(interface.native_vlan)
+              : String(iface.native_vlan)
           )
         );
         row.appendChild(
-          el("td", null, interface.ip_address ? interface.ip_address + "/" + (interface.prefix_len || "") : "—")
+          el("td", null, iface.ip_address ? iface.ip_address + "/" + (iface.prefix_len || "") : "—")
         );
-        row.appendChild(el("td", null, interface.mtu ? String(interface.mtu) : "—"));
-        row.appendChild(el("td", null, interface.description || "—"));
+        row.appendChild(el("td", null, iface.mtu ? String(iface.mtu) : "—"));
+        row.appendChild(el("td", null, iface.description || "—"));
         table.appendChild(row);
       });
       target.appendChild(table);

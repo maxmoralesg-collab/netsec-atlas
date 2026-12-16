@@ -1,5 +1,4 @@
-"""Mapa interactivo de topologia sobre Cytoscape.js."""
-
+// Mapa interactivo de topologia sobre Cytoscape.js.
 const ROLE_STYLE = {
   firewall: { color: "#e05252", shape: "round-rectangle" },
   router: { color: "#e0a53a", shape: "ellipse" },

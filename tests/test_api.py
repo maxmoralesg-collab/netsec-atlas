@@ -189,3 +189,45 @@ def test_js_y_css_servidos(client):
     assert client.get("/js/main.js").status_code == 200
     assert client.get("/css/styles.css").status_code == 200
     assert client.get("/vendor/cytoscape.min.js").status_code == 200
+
+
+def test_post_con_origin_ajeno_es_rechazado(client):
+    response = client.post(
+        "/api/scan",
+        json={"mode": "mock_lab", "force": True},
+        headers={"Origin": "https://sitio-malicioso.example"},
+    )
+    assert response.status_code == 403
+    assert "origen" in response.json()["detail"].lower()
+
+
+def test_post_con_el_mismo_origen_es_aceptado(client):
+    response = client.post(
+        "/api/scan",
+        json={"mode": "mock_lab", "force": True},
+        headers={"Origin": "http://testserver"},
+    )
+    assert response.status_code == 200
+
+
+def test_post_sin_origin_es_aceptado(client):
+    response = client.post("/api/scan", json={"mode": "mock_lab", "force": True})
+    assert response.status_code == 200
+
+
+def test_el_403_por_origen_lleva_cabeceras_de_seguridad(client):
+    response = client.post(
+        "/api/scan",
+        json={"mode": "mock_lab"},
+        headers={"Origin": "https://sitio-malicioso.example"},
+    )
+    assert response.status_code == 403
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert "frame-ancestors 'none'" in response.headers["Content-Security-Policy"]
+
+
+def test_el_entrypoint_expone_la_aplicacion():
+    from backend import main as entrypoint
+    from backend.api.main import app as api_app
+
+    assert entrypoint.app is api_app

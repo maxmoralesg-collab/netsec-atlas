@@ -8,6 +8,8 @@ venv/
 # Datos y secretos
 .env
 *.db
+*.db-shm
+*.db-wal
 *.sqlite3
 
 # Artefactos locales
