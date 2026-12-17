@@ -1,6 +1,6 @@
 {
   "name": " chile_corp_topology",
-  "description": "Topologia corporativa chilena simulada: 7 equipos reales de 5 marcas con fallas inyectadas.",
+  "description": "Topologia corporativa chilena simulada: 9 equipos de 6 marcas con fallas inyectadas.",
   "site": "Santiago y sucursales",
   "devices": [
     {
@@ -72,6 +72,26 @@
       "role": "branch_router",
       "mgmt_ip": "198.51.100.16",
       "site": "TALCA"
+    },
+    {
+      "id": "SRV-APP-LNX01",
+      "vendor": "linux",
+      "model": "ProLiant DL360 Gen10",
+      "os_name": "Linux",
+      "os_version": "6.8.0-45",
+      "role": "server",
+      "mgmt_ip": "198.51.100.17",
+      "site": "SANTIAGO-CENTRO"
+    },
+    {
+      "id": "CLOUD-ISP-PE01",
+      "vendor": "mikrotik",
+      "model": "CCR2116-12G-4S",
+      "os_name": "RouterOS",
+      "os_version": "7.23.6",
+      "role": "cloud",
+      "mgmt_ip": "198.51.100.18",
+      "site": "PROVEEDOR-WAN"
     }
   ],
   "links": [
@@ -130,6 +150,20 @@
       "b": "ACC-CISCO-02",
       "b_interface": "GigabitEthernet0/22",
       "layer": "L2"
+    },
+    {
+      "a": "CLOUD-ISP-PE01",
+      "a_interface": "ether1",
+      "b": "RTR-ISP-MK01",
+      "b_interface": "ether3",
+      "layer": "L3"
+    },
+    {
+      "a": "CORE-CISCO-01",
+      "a_interface": "GigabitEthernet1/0/25",
+      "b": "SRV-APP-LNX01",
+      "b_interface": "eth0",
+      "layer": "L3"
     }
   ],
   "injected_faults": [

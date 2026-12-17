@@ -1,0 +1,9 @@
+# 2026-11-20 09:00:00 by RouterOS 7.23.6
+/interface ethernet
+add name=ether1 mtu=1500 advertise-speed=1Gbps comment="UPLINK RTR-ISP-MK01"
+/ip address
+add address=203.0.113.13/30 interface=ether1 network=203.0.113.12
+/ip neighbor
+add interface=ether1 address=203.0.113.14 identity="RTR-ISP-MK01" platform="MikroTik" version="7.12"
+/system identity
+set name=CLOUD-ISP-PE01

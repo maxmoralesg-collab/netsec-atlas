@@ -1,0 +1,11 @@
+hostname srv-app-lnx01
+# ip -brief address
+interface eth0
+  state up
+  address 10.20.0.60/24
+  mtu 1500
+  speed 1000
+  duplex full
+  lldp enabled
+# ip route
+default via 10.20.0.1 dev eth0

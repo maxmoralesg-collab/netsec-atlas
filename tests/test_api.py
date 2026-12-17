@@ -8,27 +8,29 @@ def test_health(client):
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "ok"
-    assert body["counts"]["nodes"] == 7
-    assert body["counts"]["links"] == 8
+    assert body["counts"]["nodes"] == 9
+    assert body["counts"]["links"] == 10
 
 
 def test_topology_completa(client):
     response = client.get("/api/topology")
     assert response.status_code == 200
     body = response.json()
-    assert len(body["nodes"]) == 7
-    assert len(body["edges"]) == 8
+    assert len(body["nodes"]) == 9
+    assert len(body["edges"]) == 10
     assert body["findings"]
     assert body["cve_alerts"]
-    assert body["stats"]["nodes"] == 7
+    assert body["stats"]["nodes"] == 9
 
 
 def test_listado_de_dispositivos(client):
     response = client.get("/api/devices")
     assert response.status_code == 200
     body = response.json()
-    assert len(body) == 7
+    assert len(body) == 9
     assert any(node["id"] == "CORE-CISCO-01" for node in body)
+    assert any(node["id"] == "SRV-APP-LNX01" for node in body)
+    assert any(node["id"] == "CLOUD-ISP-PE01" for node in body)
 
 
 def test_ficha_de_dispositivo(client):
@@ -107,7 +109,7 @@ def test_scan(client):
     body = response.json()
     assert body["status"] in {"ok", "partial"}
     assert body["snapshot_id"]
-    assert body["stats"]["nodes"] == 7
+    assert body["stats"]["nodes"] == 9
 
 
 def test_scan_modo_invalido_400(client):

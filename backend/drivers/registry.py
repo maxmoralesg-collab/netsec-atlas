@@ -7,6 +7,7 @@ from .base import BaseDeviceDriver
 from .cisco import CiscoDriver
 from .fortinet import FortinetDriver
 from .huawei import HuaweiDriver
+from .linux import LinuxDriver
 from .mikrotik import MikroTikDriver
 from .paloalto import PaloAltoDriver
 
@@ -17,6 +18,7 @@ DRIVER_CLASSES: dict[str, type[BaseDeviceDriver]] = {
     ArubaDriver.vendor: ArubaDriver,
     MikroTikDriver.vendor: MikroTikDriver,
     PaloAltoDriver.vendor: PaloAltoDriver,
+    LinuxDriver.vendor: LinuxDriver,
 }
 
 

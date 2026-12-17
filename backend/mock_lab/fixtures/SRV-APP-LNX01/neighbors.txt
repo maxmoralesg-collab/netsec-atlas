@@ -1,0 +1,4 @@
+Device ID: CORE-CISCO-01
+Entry address(es):
+  IP address: 10.20.0.1
+Interface: eth0,  Port ID: GigabitEthernet1/0/25

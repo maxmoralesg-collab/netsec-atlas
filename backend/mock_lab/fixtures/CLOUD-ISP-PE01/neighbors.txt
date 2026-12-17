@@ -1,0 +1,1 @@
+ 0 interface=ether1 address=203.0.113.14 identity="RTR-ISP-MK01" platform="MikroTik" version="7.12"

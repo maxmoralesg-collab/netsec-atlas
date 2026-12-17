@@ -1,0 +1,3 @@
+Linux SRV-APP-LNX01 6.8.0-45-generic #45-Ubuntu SMP PREEMPT_DYNAMIC x86_64 GNU/Linux
+Model: ProLiant DL360 Gen10
+Serial: VM-LNX-SN-0042

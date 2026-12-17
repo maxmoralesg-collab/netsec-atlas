@@ -16,6 +16,7 @@ EXPECTED = {
     "ACC-ARUBA-01": ("aruba", "AOS-CX", "10.10.0002"),
     "ACC-CISCO-02": ("cisco", "IOS", "15.2(4)E10"),
     "BRANCH-MK-02": ("mikrotik", "RouterOS", "7.10"),
+    "SRV-APP-LNX01": ("linux", "Linux", "6.8.0-45-generic"),
 }
 
 
@@ -40,6 +41,7 @@ def test_registro_de_drivers():
     for vendor in ("cisco", "fortinet", "huawei", "aruba", "mikrotik"):
         assert vendor in drivers
     assert "paloalto" in drivers
+    assert "linux" in drivers
 
 
 @pytest.mark.parametrize("device_id", sorted(EXPECTED))
@@ -134,6 +136,25 @@ def test_mikrotik_parsea_bridge_pvid_y_ospf():
     assert ospf.ospf_hello == 30
     assert ospf.ospf_dead == 120
     assert ospf.ospf_area == "0.0.0.0"
+
+
+def test_linux_parsea_hostname_interfaces_y_vecinos():
+    snapshot = _collect("SRV-APP-LNX01")
+    assert snapshot.device.vendor.value == "linux"
+    assert snapshot.device.hostname == "SRV-APP-LNX01"
+    assert snapshot.device.role.value == "server"
+    assert snapshot.device.model == "ProLiant DL360 Gen10"
+    eth0 = next(i for i in snapshot.interfaces if i.name == "eth0")
+    assert eth0.mode.value == "routed"
+    assert eth0.ip_address == "10.20.0.60"
+    assert eth0.prefix_len == 24
+    assert eth0.mtu == 1500
+    assert eth0.speed_mbps == 1000
+    assert eth0.duplex == "full"
+    assert eth0.is_up is True
+    neighbor = next(n for n in snapshot.neighbors if n.remote_hostname == "CORE-CISCO-01")
+    assert neighbor.local_interface == "eth0"
+    assert neighbor.remote_interface == "GigabitEthernet1/0/25"
 
 
 def test_configuracion_sanitizada():

@@ -6,9 +6,9 @@ from backend.engine.topology_builder import build_graph
 from backend.models.schemas import LinkLayer
 
 
-def test_grafo_tiene_7_nodos_y_8_enlaces(graph):
-    assert len(graph.nodes) == 7
-    assert len(graph.edges) == 8
+def test_grafo_tiene_9_nodos_y_10_enlaces(graph):
+    assert len(graph.nodes) == 9
+    assert len(graph.edges) == 10
 
 
 def test_no_hay_enlaces_duplicados(graph):
@@ -28,6 +28,8 @@ def test_todos_los_equipos_estan_en_el_grafo(graph):
         "ACC-ARUBA-01",
         "ACC-CISCO-02",
         "BRANCH-MK-02",
+        "SRV-APP-LNX01",
+        "CLOUD-ISP-PE01",
     ):
         assert expected in ids
 

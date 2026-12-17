@@ -19,6 +19,7 @@ class Vendor(str, Enum):
     ARUBA = "aruba"
     MIKROTIK = "mikrotik"
     PALOALTO = "paloalto"
+    LINUX = "linux"
 
 
 class DeviceRole(str, Enum):
@@ -28,6 +29,9 @@ class DeviceRole(str, Enum):
     DISTRIBUTION_SWITCH = "distribution_switch"
     ACCESS_SWITCH = "access_switch"
     BRANCH_ROUTER = "branch_router"
+    SERVER = "server"
+    HOST = "host"
+    CLOUD = "cloud"
 
 
 class InterfaceMode(str, Enum):

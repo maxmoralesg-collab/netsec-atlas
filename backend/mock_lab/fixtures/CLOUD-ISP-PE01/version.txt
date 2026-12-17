@@ -1,0 +1,7 @@
+                   uptime: 4y11w2d1h
+                  version: 7.23.6 (stable)
+           build-time: Nov/10/2026 09:12:44
+           free-memory: 512.0MiB
+                cpu-load: 4%
+           board-name: CCR2116-12G-4S
+                 serial-number: ISP-PE-0001

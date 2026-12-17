@@ -40,6 +40,15 @@ interface GigabitEthernet1/0/23
  spanning-tree portfast
  spanning-tree bpduguard enable
 !
+interface GigabitEthernet1/0/25
+ description SRV-APP-LNX01
+ switchport mode access
+ switchport access vlan 10
+ speed 1000
+ duplex full
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+!
 spanning-tree mode pvst
 spanning-tree extend system-id
 !

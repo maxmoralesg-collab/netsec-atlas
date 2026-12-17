@@ -9,8 +9,9 @@ from __future__ import annotations
 import ipaddress
 import re
 
-from ..models.schemas import DiscoveryProtocol, Interface, InterfaceMode, Neighbor
+from ..models.schemas import Interface, InterfaceMode, Neighbor
 from .base import BaseDeviceDriver
+from .lldp import parse_lldp_neighbors
 
 _SPEED_RE = re.compile(r"^(\d+)$")
 
@@ -166,53 +167,7 @@ class CiscoDriver(BaseDeviceDriver):
 
     # ------------------------------------------------------------------
     def parse_neighbors(self, output: str) -> list[Neighbor]:
-        neighbors: list[Neighbor] = []
-        protocol = DiscoveryProtocol.LLDP
-        hostname = ""
-        ip_address = ""
-        local_if = ""
-        remote_if = ""
-
-        def flush() -> None:
-            nonlocal hostname, ip_address, local_if, remote_if
-            if hostname and local_if:
-                neighbors.append(
-                    Neighbor(
-                        local_device_id="",
-                        local_interface=local_if,
-                        remote_hostname=hostname.split(".")[0],
-                        remote_ip=ip_address,
-                        remote_interface=remote_if,
-                        protocol=protocol,
-                    )
-                )
-            hostname = ip_address = local_if = remote_if = ""
-
-        for raw in (output or "").splitlines():
-            line = raw.strip()
-            if not line:
-                continue
-            if line.startswith("!") or line.lower().startswith("show "):
-                flush()
-                low = line.lower()
-                protocol = (
-                    DiscoveryProtocol.CDP if "cdp" in low else DiscoveryProtocol.LLDP
-                )
-                continue
-            if line.startswith("Device ID:"):
-                hostname = line.split(":", 1)[1].strip()
-            elif line.startswith("IP address:"):
-                ip_address = line.split(":", 1)[1].strip()
-            elif line.startswith("Interface:"):
-                rest = line.split(":", 1)[1].strip()
-                if "Port ID (outgoing port):" in rest:
-                    local_part, remote_part = rest.split("Port ID (outgoing port):", 1)
-                else:
-                    local_part, remote_part = rest.split("Port ID:", 1)
-                local_if = local_part.strip().rstrip(",")
-                remote_if = remote_part.strip()
-        flush()
-        return neighbors
+        return parse_lldp_neighbors(output)
 
 
 def _int_or_none(value: str) -> int | None:
