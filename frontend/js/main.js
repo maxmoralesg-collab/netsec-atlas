@@ -267,6 +267,8 @@ async function bootstrap() {
   }
   window.__NETSEC__ = {
     state: state,
+    map: map,
+    panels: panels,
     selectDevice: selectDevice,
     selectLink: selectLink,
     reload: loadGraph,

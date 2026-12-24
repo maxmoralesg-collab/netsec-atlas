@@ -232,6 +232,7 @@ def test_el_frontend_no_usa_estilos_inline_por_setattribute():
         assert 'setAttribute("style"' not in text, f"{path.name} escribe style attribute"
 
 
+@pytest.mark.skipif(find_browser() is None, reason="No hay Chrome ni Edge en esta maquina")
 def test_el_frontend_arranca_en_un_navegador_real():
     """Regresion de arranque: el DOM debe coincidir con lo que devuelve la API.
 
@@ -247,6 +248,24 @@ def test_el_frontend_arranca_en_un_navegador_real():
     )
     assert resultado.returncode == 0, (
         "El frontend no arranco en el navegador:\n"
+        + resultado.stdout
+        + "\n"
+        + resultado.stderr
+    )
+
+
+@pytest.mark.skipif(find_browser() is None, reason="No hay Chrome ni Edge en esta maquina")
+def test_las_interacciones_del_frontend_responden():
+    """Cableado real: rail, copiloto, panel derecho, barra del mapa, buscador y re-escaneo."""
+    script = PROJECT_ROOT / "scripts" / "verify_interactions.py"
+    resultado = subprocess.run(
+        [sys.executable, str(script)],
+        capture_output=True,
+        text=True,
+        timeout=420,
+    )
+    assert resultado.returncode == 0, (
+        "Las interacciones del frontend no respondieron:\n"
         + resultado.stdout
         + "\n"
         + resultado.stderr

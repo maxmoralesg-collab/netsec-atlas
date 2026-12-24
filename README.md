@@ -218,12 +218,17 @@ atributos del panel de diagnostico con los que devuelve la API.
 
 ~~~
 .venv/Scripts/python scripts/verify_frontend.py
+.venv/Scripts/python scripts/verify_interactions.py
 ~~~
 
-El script falla si el frontend no arranca, si los conteos del DOM no coinciden con la API,
+El primero falla si el frontend no arranca, si los conteos del DOM no coinciden con la API,
 si el inspector no se abre al seleccionar un equipo o si la pestana de configuracion no se
-renderiza. Es el mismo chequeo que ejecuta `tests/test_frontend.py`, asi que un arranque
-roto rompe la suite y no llega a produccion.
+renderiza. El segundo pulsa los controles con Chrome DevTools Protocol y comprueba que el
+rail de secciones, el copiloto, el cierre del panel derecho, la barra del mapa, el buscador
+con retardo y el re-escaneo del laboratorio responden.
+
+Los dos scripts son los mismos que ejecuta `tests/test_frontend.py`, asi que un arranque
+roto o un control desconectado rompe la suite y no llega a produccion.
 
 Para tomar capturas o depurar a mano se usa Chrome por CDP (DevTools Protocol). **Chrome
 159 no acepta los targets de linea de comandos en el modo headless antiguo**
