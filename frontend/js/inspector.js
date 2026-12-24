@@ -1,5 +1,10 @@
 // Inspector lateral de dispositivos y enlaces.
+//
+// La cabecera, la barra de pestañas y el panel de contenido viven en index.html:
+// este modulo los rellena, no los destruye. Asi el boton de cerrar y el de
+// expandir sobreviven a cada ficha abierta.
 import { el } from "./api.js";
+import { iconDataUri } from "./icons.js";
 
 const TABS = [
   { id: "summary", label: "Resumen y Firmware" },
@@ -15,6 +20,11 @@ export class Inspector {
     this.root = document.getElementById("inspector");
     this.placeholder = document.getElementById("inspector-placeholder");
     this.body = document.getElementById("inspector-body");
+    this.icon = document.getElementById("inspector-icon");
+    this.title = document.getElementById("inspector-title");
+    this.subtitle = document.getElementById("inspector-sub");
+    this.tabs = document.getElementById("inspector-tabs");
+    this.panel = document.getElementById("tab-panel");
     this.currentTab = "summary";
   }
 
@@ -22,39 +32,78 @@ export class Inspector {
     this.root.dataset.inspectorOpen = "false";
     this.body.hidden = true;
     this.placeholder.hidden = false;
-    this.body.textContent = "";
+    this.tabs.textContent = "";
+    this.panel.textContent = "";
   }
 
-  _shell(title, subtitle) {
+  hide() {
+    this.body.hidden = true;
+    this.placeholder.hidden = true;
+  }
+
+  _shell(title, subtitle, iconSrc) {
     this.placeholder.hidden = true;
     this.body.hidden = false;
     this.root.dataset.inspectorOpen = "true";
-    this.body.textContent = "";
-    const header = el("div", "insp-header");
-    header.appendChild(el("h3", null, title));
-    header.appendChild(el("div", "insp-sub", subtitle));
-    this.body.appendChild(header);
-    const tabs = el("div", "tabs");
-    const panels = el("div", "tab-panel");
-    panels.id = "tab-panel";
-    this.body.appendChild(tabs);
-    this.body.appendChild(panels);
-    return { tabs, panels };
+    this.root.dataset.inspectorMode = "device";
+    this.title.textContent = title;
+    this.subtitle.textContent = subtitle;
+    if (this.icon) {
+      if (iconSrc) {
+        this.icon.src = iconSrc;
+        this.icon.alt = title;
+        this.icon.hidden = false;
+      } else {
+        this.icon.removeAttribute("src");
+        this.icon.hidden = true;
+      }
+    }
+    this.tabs.textContent = "";
+    this.panel.textContent = "";
+    this.panel.setAttribute("aria-labelledby", "");
+    this.tabBuilders = {};
+    return { tabs: this.tabs, panels: this.panel };
+  }
+
+  openTab(id) {
+    // Abre una pestaña concreta: permite verificar el inspector sin clics.
+    const builder = this.tabBuilders ? this.tabBuilders[id] : null;
+    if (!builder) {
+      return false;
+    }
+    const button = this.tabs.querySelector('.tab[data-tab="' + id + '"]');
+    if (button) {
+      button.click();
+      return true;
+    }
+    return false;
   }
 
   _addTab(tabs, panels, id, label, builder) {
     const button = el("button", "tab" + (id === this.currentTab ? " active" : ""), label);
     button.type = "button";
     button.dataset.tab = id;
+    button.id = "tab-" + id;
+    button.setAttribute("role", "tab");
+    button.setAttribute("aria-selected", id === this.currentTab ? "true" : "false");
+    button.setAttribute("aria-controls", "tab-panel");
     button.addEventListener("click", () => {
       this.currentTab = id;
-      tabs.querySelectorAll(".tab").forEach((tab) => tab.classList.remove("active"));
+      tabs.querySelectorAll(".tab").forEach((tab) => {
+        tab.classList.remove("active");
+        tab.setAttribute("aria-selected", "false");
+      });
       button.classList.add("active");
+      button.setAttribute("aria-selected", "true");
+      this.root.dataset.inspectorTab = id;
+      panels.setAttribute("aria-labelledby", button.id);
       panels.textContent = "";
       builder(panels);
     });
     tabs.appendChild(button);
+    this.tabBuilders[id] = builder;
     if (id === this.currentTab) {
+      panels.setAttribute("aria-labelledby", button.id);
       builder(panels);
     }
   }
@@ -66,7 +115,8 @@ export class Inspector {
       device.hostname || device.id || node.id,
       [device.vendor, device.model, device.os_name + " " + device.os_version, device.role]
         .filter(Boolean)
-        .join(" · ")
+        .join(" · "),
+      iconDataUri(device.role, device.vendor, node.severity)
     );
 
     this._addTab(tabs, panels, "summary", TABS[0].label, (target) => {

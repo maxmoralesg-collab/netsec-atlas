@@ -46,11 +46,11 @@ peticiones entrantes del navegador y no pasan por la allowlist de comandos.
 |---|---|---|
 | id | str | Identificador estable del activo (ej. CORE-CISCO-01) |
 | hostname | str | Nombre reportado por el equipo |
-| vendor | enum | cisco, fortinet, huawei, aruba, mikrotik, paloalto |
+| vendor | enum | cisco, fortinet, huawei, aruba, mikrotik, paloalto, linux |
 | model | str | Modelo comercial |
 | os_name | str | Nombre de la plataforma (IOS-XE, FortiOS, VRP, AOS-CX, RouterOS) |
 | os_version | str | Version tal cual la reporta el equipo |
-| role | enum | firewall, router, core_switch, distribution_switch, access_switch, branch_router |
+| role | enum | firewall, router, core_switch, distribution_switch, access_switch, branch_router, server, host, cloud |
 | mgmt_ip | str | IP de gestion |
 | site | str | Sitio logico |
 | serial | str | Numero de serie si el equipo lo expone |

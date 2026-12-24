@@ -141,6 +141,8 @@ data/          cve_seed.json (generado), advisories.json
 | 2026-12-15 | 4 | completada | API FastAPI con cabeceras de seguridad y errores semanticos, copiloto determinista y BYOK compatible con OpenAI |
 | 2026-12-15 | 5 | completada | Mapa Cytoscape, inspector por pestanas, panel de alertas, drawer del copiloto y panel de diagnostico |
 | 2026-12-15 | 6 | completada | Suite pytest en verde (231 casos), README y verificacion visual en Chrome headless por CDP |
+| 2026-12-16 | 7 | completada | Roles server/host/cloud, vendor linux, driver Linux y dos nodos nuevos de laboratorio (servidor y nube ISP) |
+| 2026-12-23 | 8 | completada | Cierre de la entrega: frontend cableado (rail, inventario y paneles), copiloto en la columna derecha, inspector con cabecera persistente, debounce en el buscador, suite en verde (257 casos) y verificacion de arranque en navegador real |
 
 ### 5.1 Correcciones detectadas en la verificacion de Fase 6
 
@@ -158,3 +160,22 @@ Aplicadas al abrir la interfaz en un navegador real, con su propio commit:
   sha256 en lugar de ceder con 'unsafe-inline'.
 - `tests/test_frontend.py` agrega 9 casos que validan la sintaxis de los modulos ES con
   `node --check`, la ausencia de script y estilo inline, el grafo de imports y el hash de la CSP.
+
+### 5.2 Correcciones detectadas en la verificacion de Fase 8
+
+Detectadas al abrir la interfaz en un navegador real, con su propio commit:
+- `frontend/js/copilot.js` buscaba `#copilot` y `#copilot-close`, ids que el rediseño del
+  workspace dejo de publicar. El constructor lanzaba y, al instanciarse en el cuerpo del
+  modulo, abortaba `main.js`: no se dibujaba el mapa ni las alertas.
+- `panels.js` e `inventory.js` nunca se importaban. Las cuatro secciones del panel izquierdo
+  nacen ocultas y solo `panels.js` las muestra: el buscador, los filtros y la lista de
+  equipos quedaban inalcanzables.
+- `inspector.js` vaciaba su propio cuerpo y con el la cabecera del HTML, que incluye el
+  boton de cerrar: el panel derecho no se podia cerrar.
+- El boton de reabrir vivia dentro del panel derecho, que se colapsa a 0 px: quedaba
+  recortado e inusable.
+- `.inspector-body` no tenia regla para `[hidden]`: el atributo no ocultaba nada porque la
+  clase define `display: flex`.
+- `scripts/verify_frontend.py` automatiza la comprobacion de arranque: levanta la API,
+  carga la interfaz en Chrome headless y compara el DOM con la API. La suite ejecuta el
+  mismo script, asi que un arranque roto rompe los tests.

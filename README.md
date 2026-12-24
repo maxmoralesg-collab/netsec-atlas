@@ -19,8 +19,9 @@ se muestra como texto para que el operador la aplique manualmente.
 
 ## 1. Arranque rapido (modo laboratorio)
 
-El modo laboratorio simula una red corporativa chilena de 7 equipos reales de las 5 marcas
-con 18 fallas inyectadas de forma determinista. No requiere hardware ni red externa.
+El modo laboratorio simula una red corporativa chilena de 9 equipos: las 5 marcas del Top-5,
+mas un host Linux y un nodo cloud/ISP. Los hallazgos son deterministas y el laboratorio
+arranca con 30 alertas (7 criticas) y 13 avisos de CVE. No requiere hardware ni red externa.
 
 ~~~
 cd NetSec-Atlas
@@ -193,8 +194,10 @@ backend/db/          storage.py y schema.sql (SQLite con WAL)
 backend/api/         FastAPI: rutas, middleware de seguridad, manejo de errores
 backend/copilot/     modo determinista y modo LLM BYOK
 frontend/            index.html, css, js (ES Modules), vendor/cytoscape.min.js
-scripts/             seed_cve_db.py, verify_cve_seed.py
-tests/               suite pytest (231 casos, incluida la validacion del frontend)
+                     js: main, api, map, inspector, alerts, copilot (front), icons,
+                     inventory y panels (layout del workspace)
+scripts/             seed_cve_db.py, verify_cve_seed.py, verify_frontend.py
+tests/               suite pytest (257 casos, incluida la validacion del frontend)
 data/                cve_seed.json (verificada contra NVD) y advisories.json
 ~~~
 
@@ -209,33 +212,46 @@ Levanta el servidor y comprueba la API:
 Invoke-RestMethod -Uri http://127.0.0.1:8000/api/health -TimeoutSec 3
 ~~~
 
-La verificacion visual automatizada se hace con Chrome headless por CDP (DevTools
-Protocol). **Chrome 159 ya no acepta los targets de linea de comandos** `--dump-dom` ni
-`--screenshot`: falla con "Multiple targets are not supported in headless mode". El
-procedimiento vigente es lanzar el navegador con depuracion remota y controlarlo por
-WebSocket:
+La verificacion visual automatizada la hace `scripts/verify_frontend.py`: levanta la API
+en un puerto libre, carga la interfaz en Chrome (o Edge) headless y compara los
+atributos del panel de diagnostico con los que devuelve la API.
 
 ~~~
-chrome --headless --remote-debugging-port=9222 --user-data-dir=artifacts/chrome-cdp-profile
+.venv/Scripts/python scripts/verify_frontend.py
 ~~~
 
-Con el navegador escuchando en el puerto 9222 se leen los atributos del panel de
-diagnostico y se capturan pantallas. Estos son los atributos que el frontend expone para
-las aserciones automaticas:
+El script falla si el frontend no arranca, si los conteos del DOM no coinciden con la API,
+si el inspector no se abre al seleccionar un equipo o si la pestana de configuracion no se
+renderiza. Es el mismo chequeo que ejecuta `tests/test_frontend.py`, asi que un arranque
+roto rompe la suite y no llega a produccion.
+
+Para tomar capturas o depurar a mano se usa Chrome por CDP (DevTools Protocol). **Chrome
+159 no acepta los targets de linea de comandos en el modo headless antiguo**
+(`--dump-dom` y `--screenshot` fallan con "Multiple targets are not supported in headless
+mode"); el modo actual es `--headless=new`:
+
+~~~
+chrome --headless=new --virtual-time-budget=12000 --dump-dom http://127.0.0.1:8000/
+~~~
+
+Estos son los atributos que el frontend expone para las aserciones automaticas:
 
 | Elemento | Atributo | Valor esperado |
 |---|---|---|
-| #diagnostics | data-nodes | 7 |
-| #diagnostics | data-links | 8 |
+| #diagnostics | data-nodes | 9 |
+| #diagnostics | data-links | 10 |
 | #diagnostics | data-alerts | 30 |
 | #diagnostics | data-errors | 0 |
 | #diagnostics | data-ready | true |
+| #diagnostics | data-icons | > 0 (iconos SVG compilados en base64) |
+| #diagnostics | data-left-state | expanded o collapsed |
+| #diagnostics | data-right-state | normal, wide o closed |
+| #diagnostics | data-map-state | normal o full |
 | #inspector | data-inspector-open | true con ?select=ACC-CISCO-02 |
-| #config-viewer | data-rendered | true tras abrir la pestana Configuracion CLI |
+| #config-viewer | data-rendered | true con ?select=ACC-CISCO-02&tab=config |
 
-Ultima ejecucion (Chrome 159.0.8154.58, 1600x1000): 7 nodos, 8 enlaces, 30 alertas, 0
-errores, sin excepciones de JavaScript y sin avisos de CSP. Las capturas quedan en
-artifacts/topology.png y artifacts/inspector.png.
+Ultima ejecucion (Chrome 159.0.8154.58): 9 nodos, 10 enlaces, 30 alertas, 0 errores,
+17 iconos en cache, sin excepciones de JavaScript y sin avisos de CSP.
 
 ---
 
@@ -245,4 +261,6 @@ artifacts/topology.png y artifacts/inspector.png.
   hardware fisico**: la entrega certifica el modo mock_lab al 100%.
 - Palo Alto PAN-OS queda como punto de extension (driver registrado, sin transporte).
 - SNMPv3 no se implementa.
+- El vendor `linux` y los roles `server`, `host` y `cloud` solo funcionan en el modo
+  laboratorio: la politica de solo lectura todavia no cubre la familia `linux`.
 - La remediacion es orientativa: el operador la valida antes de aplicarla.

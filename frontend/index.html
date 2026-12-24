@@ -81,6 +81,7 @@
 
     <section class="map-area" id="map-area">
       <div id="cy" class="cy"></div>
+      <button type="button" class="reopen-btn" id="reopen-inspector" title="Abrir el panel derecho">Inspector</button>
       <div class="map-toolbar" id="map-toolbar" role="toolbar" aria-label="Controles del mapa">
         <button type="button" class="map-btn" id="map-fit" title="Centrar vista">Centrar</button>
         <button type="button" class="map-btn" id="map-zoom-in" title="Acercar" aria-label="Acercar">+</button>
@@ -94,8 +95,6 @@
     <div class="divider" id="divider-right" role="separator" aria-orientation="vertical" aria-label="Ancho del panel derecho"></div>
 
     <aside class="sidebar sidebar-right" id="inspector" data-inspector-open="false" data-inspector-mode="device" data-inspector-tab="summary">
-      <button type="button" class="reopen-btn" id="reopen-inspector" title="Abrir el panel derecho">Inspector</button>
-
       <div class="inspector-placeholder" id="inspector-placeholder">
         <p>Selecciona un equipo o un enlace del mapa para ver el detalle.</p>
       </div>
@@ -120,9 +119,10 @@
         <header class="copilot-header">
           <h2>Copiloto NetSec</h2>
           <span id="copilot-mode" class="status-pill">determinista</span>
+          <button type="button" class="btn btn-small" id="copilot-close" title="Cerrar el copiloto">Cerrar</button>
         </header>
         <div class="copilot-chips" id="copilot-chips"></div>
-        <div class="copilot-messages" id="copilot-messages"></div>
+        <div class="copilot-messages" id="copilot-messages" aria-live="polite"></div>
         <form class="copilot-form" id="copilot-form" autocomplete="off">
           <input type="text" id="copilot-input" placeholder="Por ejemplo: que alertas criticas hay en el borde?" required>
           <button type="submit" class="btn btn-primary">Consultar</button>

@@ -116,9 +116,22 @@ export class AlertsPanel {
             finding.severity + " · " + finding.category + " · " + (finding.devices || []).join(", "),
           ),
         );
-        card.addEventListener("click", () => {
+        card.setAttribute("role", "button");
+        card.setAttribute("tabindex", "0");
+        card.setAttribute(
+          "aria-label",
+          finding.severity + ": " + finding.title + " (" + finding.category + ")"
+        );
+        const select = () => {
           if (this.handlers.onSelect) {
             this.handlers.onSelect(finding);
+          }
+        };
+        card.addEventListener("click", select);
+        card.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            select();
           }
         });
         this.listContainer.appendChild(card);
