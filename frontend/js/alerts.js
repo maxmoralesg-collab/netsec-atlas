@@ -1,4 +1,7 @@
-// Panel de alertas y filtros rapidos.
+// Panel de alertas con filtros por categoria y por severidad.
+//
+// La categoria filtra tambien el mapa (callback onFilter); la severidad acota la
+// lista de hallazgos y el conteo del rail.
 import { el } from "./api.js";
 
 const CATEGORIES = [
@@ -10,15 +13,27 @@ const CATEGORIES = [
   { id: "cve_update", label: "CVE y Updates" },
 ];
 
+const SEVERITIES = [
+  { id: "all", label: "Todas" },
+  { id: "CRITICAL", label: "Criticas" },
+  { id: "HIGH", label: "Altas" },
+  { id: "MEDIUM", label: "Medias" },
+  { id: "LOW", label: "Bajas" },
+];
+
 export class AlertsPanel {
   constructor(handlers) {
     this.handlers = handlers || {};
     this.findings = [];
     this.activeCategory = "all";
+    this.activeSeverity = "all";
     this.chipsContainer = document.getElementById("filter-chips");
+    this.severityContainer = document.getElementById("severity-chips");
     this.listContainer = document.getElementById("alerts-list");
     this.countBadge = document.getElementById("alerts-count");
+    this.railCount = document.getElementById("rail-alert-count");
     this.buildChips();
+    this.buildSeverityChips();
   }
 
   buildChips() {
@@ -39,22 +54,49 @@ export class AlertsPanel {
     });
   }
 
+  buildSeverityChips() {
+    this.severityContainer.textContent = "";
+    SEVERITIES.forEach((severity) => {
+      const chip = el("button", "chip" + (severity.id === this.activeSeverity ? " active" : ""), severity.label);
+      chip.type = "button";
+      chip.dataset.severity = severity.id;
+      chip.addEventListener("click", () => {
+        this.setSeverity(severity.id);
+      });
+      this.severityContainer.appendChild(chip);
+    });
+  }
+
   setFindings(findings) {
     this.findings = findings || [];
     this.render();
   }
 
+  setSeverity(severity) {
+    this.activeSeverity = severity || "all";
+    this.buildSeverityChips();
+    this.render();
+  }
+
   visibleFindings() {
-    if (this.activeCategory === "all") {
-      return this.findings;
-    }
-    return this.findings.filter((finding) => finding.category === this.activeCategory);
+    return this.findings.filter((finding) => {
+      if (this.activeCategory !== "all" && finding.category !== this.activeCategory) {
+        return false;
+      }
+      if (this.activeSeverity !== "all" && finding.severity !== this.activeSeverity) {
+        return false;
+      }
+      return true;
+    });
   }
 
   render() {
     this.listContainer.textContent = "";
     const findings = this.visibleFindings();
     this.countBadge.textContent = String(findings.length);
+    if (this.railCount) {
+      this.railCount.textContent = String(this.findings.length);
+    }
     if (!findings.length) {
       this.listContainer.appendChild(el("p", "empty", "Sin alertas para este filtro."));
       return;
@@ -71,8 +113,8 @@ export class AlertsPanel {
           el(
             "div",
             "alert-meta",
-            finding.severity + " · " + finding.category + " · " + (finding.devices || []).join(", ")
-          )
+            finding.severity + " · " + finding.category + " · " + (finding.devices || []).join(", "),
+          ),
         );
         card.addEventListener("click", () => {
           if (this.handlers.onSelect) {

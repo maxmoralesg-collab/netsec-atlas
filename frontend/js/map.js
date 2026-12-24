@@ -1,25 +1,22 @@
 // Mapa interactivo de topologia sobre Cytoscape.js.
-const ROLE_STYLE = {
-  firewall: { color: "#e05252", shape: "round-rectangle" },
-  router: { color: "#e0a53a", shape: "ellipse" },
-  core_switch: { color: "#3f8cff", shape: "round-rectangle" },
-  distribution_switch: { color: "#7b61ff", shape: "round-rectangle" },
-  access_switch: { color: "#35c48f", shape: "rectangle" },
-  branch_router: { color: "#c08a3e", shape: "ellipse" },
-  desconocido: { color: "#5b6b83", shape: "rectangle" },
-};
-
-const VENDOR_COLOR = {
-  cisco: "#1e88e5",
-  fortinet: "#e0453c",
-  huawei: "#c0392b",
-  aruba: "#00a7a7",
-  mikrotik: "#8e44ad",
-  paloalto: "#4a7fb5",
-  desconocido: "#4b5a70",
-};
+//
+// Los nodos no usan formas genericas: cada equipo pinta su icono SVG real (rol de
+// red) con el badge del fabricante y el punto de severidad. El icono llega como
+// Data URI en el dato del nodo y Cytoscape lo resuelve con el mapeo nativo
+// "background-image": "data(icon)".
+//
+// El grafo se instancia una sola vez: filtrar, resaltar o cambiar de severidad
+// solo agrega o quita clases dentro de un cy.batch(), nunca se re-instancia.
+import { iconDataUri, iconDataUriForRole, vendorMeta } from "./icons.js";
 
 const SEVERITY_ORDER = { none: 0, LOW: 1, MEDIUM: 2, HIGH: 3, CRITICAL: 4 };
+const SEVERITY_CLASS = {
+  CRITICAL: "alert-critical",
+  HIGH: "alert-high",
+  MEDIUM: "alert-medium",
+  LOW: "alert-low",
+};
+const LAYOUT = { name: "cose", animate: false, padding: 50, nodeRepulsion: 9000 };
 
 function maxSeverity(current, candidate) {
   if (!candidate) {
@@ -35,6 +32,7 @@ export class NetworkMap {
   constructor(container, handlers) {
     this.handlers = handlers || {};
     this.graph = null;
+    this.selectedId = null;
     this.cy = cytoscape({
       container: container,
       elements: [],
@@ -44,35 +42,51 @@ export class NetworkMap {
           style: {
             label: "data(label)",
             "background-color": "data(color)",
-            "shape": "data(shape)",
-            width: 46,
-            height: 46,
+            "background-image": "data(icon)",
+            "background-image-containment": "inside",
+            "background-image-smoothing": "yes",
+            "background-image-opacity": 1,
+            shape: "round-rectangle",
+            width: 54,
+            height: 54,
+            "border-width": 2,
+            "border-color": "data(border)",
             color: "#dbe4f0",
             "font-size": 10,
             "text-valign": "bottom",
-            "text-margin-y": 7,
+            "text-margin-y": 10,
             "text-wrap": "wrap",
-            "text-max-width": "120px",
-            "border-width": 3,
-            "border-color": "data(border)",
-            "transition-property": "opacity, border-width, border-color",
-            "transition-duration": "150ms",
+            "text-max-width": "160px",
+            "text-background-color": "#0d1420",
+            "text-background-opacity": 0.82,
+            "text-background-padding": "3px",
+            "text-background-shape": "roundrectangle",
+            "transition-property": "opacity",
+            "transition-duration": "120ms",
           },
         },
         {
-          selector: "node[severity = 'CRITICAL']",
-          style: { "border-color": "#ff3b30", "border-width": 6 },
+          selector: "node.alert-critical",
+          style: { "border-color": "#ff3b30", "border-width": 4 },
         },
         {
-          selector: "node[severity = 'HIGH']",
-          style: { "border-color": "#ff9500", "border-width": 5 },
+          selector: "node.alert-high",
+          style: { "border-color": "#ff9500", "border-width": 3 },
         },
         {
-          selector: "node[severity = 'MEDIUM']",
-          style: { "border-color": "#ffcc00", "border-width": 4 },
+          selector: "node.alert-medium",
+          style: { "border-color": "#ffcc00", "border-width": 3 },
         },
         {
-          selector: "node[unresolved = 'true']",
+          selector: "node.alert-low",
+          style: { "border-color": "#35c48f", "border-width": 2 },
+        },
+        {
+          selector: "node.highlighted",
+          style: { "border-width": 5, "text-opacity": 1 },
+        },
+        {
+          selector: "node.unresolved",
           style: { "border-style": "dashed", "border-color": "#8fa3bd" },
         },
         {
@@ -90,29 +104,40 @@ export class NetworkMap {
             "text-background-color": "#0d1420",
             "text-background-opacity": 0.85,
             "text-background-padding": "2px",
-            "transition-property": "opacity, line-color, width",
-            "transition-duration": "150ms",
+            "transition-property": "opacity",
+            "transition-duration": "120ms",
           },
         },
         {
-          selector: "edge[severity = 'CRITICAL']",
+          selector: "edge.alert-critical",
           style: { "line-color": "#ff3b30", "target-arrow-color": "#ff3b30", width: 5 },
         },
         {
-          selector: "edge[severity = 'HIGH']",
+          selector: "edge.alert-high",
           style: { "line-color": "#ff9500", "target-arrow-color": "#ff9500", width: 4 },
         },
         {
-          selector: "edge[severity = 'MEDIUM']",
+          selector: "edge.alert-medium",
           style: { "line-color": "#ffcc00", "target-arrow-color": "#ffcc00", width: 3 },
         },
-        { selector: ".dimmed", style: { opacity: 0.12 } },
-        { selector: ".muted", style: { opacity: 0.25 } },
+        {
+          selector: "edge.filtered-out",
+          style: { opacity: 0.12 },
+        },
+        { selector: "node.filtered-out", style: { opacity: 0.12 } },
+        { selector: "edge.dimmed", style: { opacity: 0.18 } },
+        { selector: "node.dimmed", style: { opacity: 0.18 } },
       ],
-      layout: { name: "cose", animate: false, padding: 50, nodeRepulsion: 9000 },
+      layout: LAYOUT,
       wheelSensitivity: 0.2,
     });
+    this.bind();
+  }
+
+  bind() {
     this.cy.on("tap", "node", (event) => {
+      this.selectedId = event.target.id();
+      this.highlight(this.cy.getElementById(this.selectedId));
       if (this.handlers.onSelectNode) {
         this.handlers.onSelectNode(event.target.id());
       }
@@ -122,10 +147,21 @@ export class NetworkMap {
         this.handlers.onSelectEdge(event.target.id());
       }
     });
+    this.cy.on("mouseover", "node", (event) => {
+      if (!this.selectedId) {
+        this.highlight(event.target);
+      }
+    });
+    this.cy.on("mouseout", "node", () => {
+      if (!this.selectedId) {
+        this.highlight(null);
+      }
+    });
   }
 
   render(graph) {
     this.graph = graph;
+    this.selectedId = null;
     const nodeSeverity = {};
     const nodeCategories = {};
     const edgeSeverity = {};
@@ -146,21 +182,27 @@ export class NetworkMap {
 
     const elements = [];
     (graph.nodes || []).forEach((node) => {
-      const role = ROLE_STYLE[node.role] || ROLE_STYLE.desconocido;
-      const alerts = nodeSeverity[node.id] && nodeSeverity[node.id] !== "none" ? nodeSeverity[node.id] : "none";
-      const badge = node.alert_count ? "\n" + node.alert_count + " alertas" : "";
-      const vlanText = (node.vlans || []).join(",");
+      const severity = nodeSeverity[node.id] && nodeSeverity[node.id] !== "none"
+        ? nodeSeverity[node.id]
+        : "none";
+      const vendor = vendorMeta(node.vendor);
+      const label = [(node.label || node.id), node.mgmt_ip]
+        .concat(node.alert_count ? [node.alert_count + " alertas"] : [])
+        .filter(Boolean)
+        .join("\n");
       elements.push({
         data: {
           id: node.id,
-          label: (node.label || node.id) + badge,
-          color: role.color,
-          shape: role.shape,
-          border: VENDOR_COLOR[node.vendor] || VENDOR_COLOR.desconocido,
-          severity: alerts,
+          label: label,
+          icon: iconDataUri(node.role, node.vendor, severity),
+          color: "rgba(16,24,38,0.98)",
+          border: vendor.color,
+          severity: severity,
+          role: node.role,
+          vendor: node.vendor,
           unresolved: node.unresolved ? "true" : "false",
           categories: (nodeCategories[node.id] || []).join(","),
-          searchText: [node.id, node.label, node.mgmt_ip, node.model, node.os_version, vlanText]
+          searchText: [node.id, node.label, node.mgmt_ip, node.model, node.os_version]
             .filter(Boolean)
             .join(" ")
             .toLowerCase(),
@@ -184,10 +226,28 @@ export class NetworkMap {
       });
     });
 
-    this.cy.elements().remove();
-    this.cy.add(elements);
-    this.cy.layout({ name: "cose", animate: false, padding: 50, nodeRepulsion: 9000 }).run();
+    this.cy.batch(() => {
+      this.cy.elements().remove();
+      this.cy.add(elements);
+    });
+    this.cy.layout(LAYOUT).run();
     this.applyFilter("all", "");
+    this.applySeverityClasses();
+  }
+
+  applySeverityClasses() {
+    this.cy.batch(() => {
+      this.cy.elements().removeClass(
+        "alert-critical alert-high alert-medium alert-low",
+      );
+      this.cy.elements().forEach((element) => {
+        const severity = element.data("severity");
+        const className = SEVERITY_CLASS[severity];
+        if (className) {
+          element.addClass(className);
+        }
+      });
+    });
   }
 
   applyFilter(mode, search) {
@@ -196,12 +256,12 @@ export class NetworkMap {
     }
     const term = (search || "").trim().toLowerCase();
     this.cy.batch(() => {
-      this.cy.elements().removeClass("dimmed muted");
+      this.cy.elements().removeClass("filtered-out");
       if (mode && mode !== "all") {
         this.cy.nodes().forEach((node) => {
           const categories = node.data("categories") || "";
           if (!categories.split(",").includes(mode)) {
-            node.addClass("muted");
+            node.addClass("filtered-out");
           }
         });
         this.cy.edges().forEach((edge) => {
@@ -213,23 +273,40 @@ export class NetworkMap {
             target.data("categories") || "",
           ].join(",");
           if (!categories.split(",").includes(mode) && !nodeCategories.split(",").includes(mode)) {
-            edge.addClass("dimmed");
+            edge.addClass("filtered-out");
           }
         });
       }
       if (term) {
         this.cy.nodes().forEach((node) => {
           if (!(node.data("searchText") || "").includes(term)) {
-            node.addClass("dimmed");
+            node.addClass("filtered-out");
           }
         });
         this.cy.edges().forEach((edge) => {
           if (!(edge.data("searchText") || "").includes(term)) {
-            edge.addClass("dimmed");
+            edge.addClass("filtered-out");
           }
         });
       }
     });
+  }
+
+  highlight(node) {
+    this.cy.batch(() => {
+      this.cy.elements().removeClass("dimmed highlighted");
+      if (!node || !node.length) {
+        return;
+      }
+      const near = node.closedNeighborhood();
+      this.cy.elements().difference(near).addClass("dimmed");
+      near.addClass("highlighted");
+    });
+  }
+
+  setHighlight(nodeId) {
+    this.selectedId = nodeId || null;
+    this.highlight(nodeId ? this.cy.getElementById(nodeId) : null);
   }
 
   focusNode(deviceId) {
@@ -238,28 +315,66 @@ export class NetworkMap {
       this.cy.animate({ center: { eles: node }, zoom: 1.2 }, { duration: 250 });
     }
   }
+
+  fit() {
+    this.cy.fit(undefined, 40);
+  }
+
+  zoomBy(factor) {
+    const container = this.cy.container();
+    const level = Math.min(
+      this.cy.maxZoom(),
+      Math.max(this.cy.minZoom(), this.cy.zoom() * factor),
+    );
+    this.cy.zoom({
+      level: level,
+      renderedPosition: { x: container.clientWidth / 2, y: container.clientHeight / 2 },
+    });
+  }
+
+  relayout() {
+    this.cy.layout(LAYOUT).run();
+  }
+
+  resize() {
+    this.cy.resize();
+  }
 }
 
 export function buildLegend(container) {
   container.textContent = "";
   const items = [
-    { label: "Firewall", color: "#e05252" },
-    { label: "Router", color: "#e0a53a" },
-    { label: "Core", color: "#3f8cff" },
-    { label: "Distribucion", color: "#7b61ff" },
-    { label: "Acceso", color: "#35c48f" },
-    { label: "Alerta critica", color: "#ff3b30" },
+    { role: "firewall", label: "Firewall" },
+    { role: "router", label: "Router" },
+    { role: "core_switch", label: "Core" },
+    { role: "distribution_switch", label: "Distribucion" },
+    { role: "access_switch", label: "Acceso" },
+    { role: "server", label: "Servidor" },
+    { role: "cloud", label: "Nube / ISP" },
   ];
   items.forEach((item) => {
     const wrapper = document.createElement("span");
     wrapper.className = "legend-item";
-    const dot = document.createElement("span");
-    dot.className = "legend-dot";
-    dot.style.background = item.color;
+    const icon = document.createElement("img");
+    icon.className = "legend-icon";
+    icon.src = iconDataUriForRole(item.role);
+    icon.alt = "";
+    icon.width = 20;
+    icon.height = 20;
     const text = document.createElement("span");
     text.textContent = item.label;
-    wrapper.appendChild(dot);
+    wrapper.appendChild(icon);
     wrapper.appendChild(text);
     container.appendChild(wrapper);
   });
+  const critical = document.createElement("span");
+  critical.className = "legend-item";
+  const dot = document.createElement("span");
+  dot.className = "legend-dot";
+  dot.style.background = "#ff3b30";
+  const label = document.createElement("span");
+  label.textContent = "Alerta critica";
+  critical.appendChild(dot);
+  critical.appendChild(label);
+  container.appendChild(critical);
 }

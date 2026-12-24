@@ -22,49 +22,117 @@
     </div>
   </header>
 
-  <main class="layout">
-    <aside class="sidebar sidebar-left">
-      <section class="panel">
-        <h2>Filtros rapidos</h2>
-        <div class="chips" id="filter-chips"></div>
-        <label class="field">
-          <span>Buscar</span>
-          <input type="search" id="search-input" placeholder="IP, hostname o VLAN" autocomplete="off">
-        </label>
-      </section>
-      <section class="panel panel-grow">
-        <h2>Alertas <span id="alerts-count" class="count-badge">0</span></h2>
-        <div id="alerts-list" class="alerts-list"></div>
-      </section>
+  <main class="workspace" id="workspace" data-left="expanded" data-right="normal" data-map="normal">
+    <aside class="sidebar sidebar-left" id="sidebar-left">
+      <nav class="rail" id="left-rail" aria-label="Secciones del explorador">
+        <button type="button" class="rail-btn is-active" data-section="topology" title="Topologia y filtros">
+          <span class="rail-glyph">T</span>
+        </button>
+        <button type="button" class="rail-btn" data-section="inventory" title="Dispositivos">
+          <span class="rail-glyph">D</span>
+          <span class="rail-badge" id="rail-device-count">0</span>
+        </button>
+        <button type="button" class="rail-btn" data-section="alerts" title="Alertas">
+          <span class="rail-glyph">A</span>
+          <span class="rail-badge" id="rail-alert-count">0</span>
+        </button>
+        <button type="button" class="rail-btn" data-section="lab" title="Laboratorio">
+          <span class="rail-glyph">L</span>
+        </button>
+        <button type="button" class="rail-btn rail-collapse" id="left-toggle" title="Colapsar panel">
+          <span class="rail-glyph">«</span>
+        </button>
+      </nav>
+
+      <div class="sections" id="left-sections">
+        <section class="section" data-section="topology" hidden>
+          <h2>Topologia</h2>
+          <label class="field">
+            <span>Buscar</span>
+            <input type="search" id="search-input" placeholder="IP, hostname o VLAN" autocomplete="off">
+          </label>
+          <h3 class="section-sub">Filtros por categoria</h3>
+          <div class="chips" id="filter-chips"></div>
+          <h3 class="section-sub">Roles presentes</h3>
+          <div class="role-legend" id="role-legend"></div>
+        </section>
+
+        <section class="section" data-section="inventory" hidden>
+          <h2>Dispositivos <span id="device-count" class="count-badge">0</span></h2>
+          <div class="device-list" id="device-list"></div>
+        </section>
+
+        <section class="section" data-section="alerts" hidden>
+          <h2>Alertas <span id="alerts-count" class="count-badge">0</span></h2>
+          <div class="chips" id="severity-chips"></div>
+          <div class="alerts-list" id="alerts-list"></div>
+        </section>
+
+        <section class="section" data-section="lab" hidden>
+          <h2>Laboratorio</h2>
+          <p class="notice">El escaneo es de solo lectura: la plataforma nunca escribe en un equipo.</p>
+          <button type="button" class="btn btn-primary" id="rescan-button">Re-escanear laboratorio</button>
+          <div class="scan-status" id="scan-status">Sin escaneo en esta sesion.</div>
+        </section>
+      </div>
     </aside>
 
-    <section class="map-area">
+    <div class="divider" id="divider-left" role="separator" aria-orientation="vertical" aria-label="Ancho del panel izquierdo"></div>
+
+    <section class="map-area" id="map-area">
       <div id="cy" class="cy"></div>
+      <div class="map-toolbar" id="map-toolbar" role="toolbar" aria-label="Controles del mapa">
+        <button type="button" class="map-btn" id="map-fit" title="Centrar vista">Centrar</button>
+        <button type="button" class="map-btn" id="map-zoom-in" title="Acercar" aria-label="Acercar">+</button>
+        <button type="button" class="map-btn" id="map-zoom-out" title="Alejar" aria-label="Alejar">−</button>
+        <button type="button" class="map-btn" id="map-layout" title="Reorganizar layout">Reorganizar</button>
+        <button type="button" class="map-btn" id="map-full" title="Mapa a pantalla completa">Pantalla completa</button>
+      </div>
       <div class="legend" id="map-legend"></div>
     </section>
 
-    <aside class="sidebar sidebar-right" id="inspector" data-inspector-open="false">
+    <div class="divider" id="divider-right" role="separator" aria-orientation="vertical" aria-label="Ancho del panel derecho"></div>
+
+    <aside class="sidebar sidebar-right" id="inspector" data-inspector-open="false" data-inspector-mode="device" data-inspector-tab="summary">
+      <button type="button" class="reopen-btn" id="reopen-inspector" title="Abrir el panel derecho">Inspector</button>
+
       <div class="inspector-placeholder" id="inspector-placeholder">
         <p>Selecciona un equipo o un enlace del mapa para ver el detalle.</p>
       </div>
-      <div class="inspector-body" id="inspector-body" hidden></div>
+
+      <div class="inspector-body" id="inspector-body" hidden>
+        <header class="insp-header">
+          <img class="insp-icon" id="inspector-icon" alt="" width="30" height="30">
+          <div class="insp-titles">
+            <h3 id="inspector-title">Inspector</h3>
+            <div class="insp-sub" id="inspector-sub"></div>
+          </div>
+          <div class="insp-actions">
+            <button type="button" class="btn btn-small" id="inspector-expand" title="Expandir vista">Expandir</button>
+            <button type="button" class="btn btn-small" id="inspector-close" title="Cerrar panel">Cerrar</button>
+          </div>
+        </header>
+        <div class="tabs" id="inspector-tabs" role="tablist"></div>
+        <div class="tab-panel" id="tab-panel" role="tabpanel"></div>
+      </div>
+
+      <div class="copilot-panel" id="copilot-panel" hidden>
+        <header class="copilot-header">
+          <h2>Copiloto NetSec</h2>
+          <span id="copilot-mode" class="status-pill">determinista</span>
+        </header>
+        <div class="copilot-chips" id="copilot-chips"></div>
+        <div class="copilot-messages" id="copilot-messages"></div>
+        <form class="copilot-form" id="copilot-form" autocomplete="off">
+          <input type="text" id="copilot-input" placeholder="Por ejemplo: que alertas criticas hay en el borde?" required>
+          <button type="submit" class="btn btn-primary">Consultar</button>
+        </form>
+      </div>
     </aside>
   </main>
 
-  <section class="copilot" id="copilot" hidden aria-live="polite">
-    <header class="copilot-header">
-      <h2>Copiloto NetSec</h2>
-      <span id="copilot-mode" class="status-pill">determinista</span>
-      <button id="copilot-close" type="button" class="btn">Cerrar</button>
-    </header>
-    <div id="copilot-messages" class="copilot-messages"></div>
-    <form id="copilot-form" class="copilot-form" autocomplete="off">
-      <input type="text" id="copilot-input" placeholder="Por ejemplo: que alertas criticas hay en el borde?" required>
-      <button type="submit" class="btn btn-primary">Consultar</button>
-    </form>
-  </section>
-
-  <div id="diagnostics" data-nodes="0" data-links="0" data-alerts="0" data-errors="0" data-ready="false" hidden></div>
+  <div id="diagnostics" data-nodes="0" data-links="0" data-alerts="0" data-errors="0" data-ready="false"
+       data-icons="0" data-left-state="expanded" data-right-state="normal" data-map-state="normal" hidden></div>
 
   <script src="/vendor/cytoscape.min.js"></script>
   <script type="module" src="/js/main.js"></script>

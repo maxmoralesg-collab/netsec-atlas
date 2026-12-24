@@ -105,6 +105,34 @@ def test_la_csp_autoriza_la_hoja_de_estilos_de_cytoscape():
     assert "sha256-pgvDUBa4IjFA2yuSJ2cqcyxmNYJMborsd0ORcRv9vw8=" in CSP
 
 
+def test_el_modulo_de_iconos_define_todos_los_roles():
+    text = (JS_DIR / "icons.js").read_text(encoding="utf-8")
+    for role in ("firewall", "router", "branch_router", "core_switch",
+                 "distribution_switch", "access_switch", "server", "host", "cloud"):
+        assert role in text, f"Falta el icono del rol {role}"
+
+
+def test_los_iconos_se_compilan_en_base64():
+    text = (JS_DIR / "icons.js").read_text(encoding="utf-8")
+    assert "data:image/svg+xml;base64," in text
+    assert "btoa" in text
+
+
+def test_el_data_uri_se_compila_en_base64_y_no_urlencode():
+    """Un Data URI con espacios rompe: debe ir en base64, no urlencoded."""
+    text = (JS_DIR / "icons.js").read_text(encoding="utf-8")
+    assert "data:image/svg+xml;base64," in text
+    assert "encodeURIComponent" not in text
+    assert "btoa" in text
+
+
+def test_el_frontend_no_usa_estilos_inline_por_setattribute():
+    """La CSP no permite 'unsafe-inline': los anchos se escriben por CSSOM."""
+    for path in js_files():
+        text = path.read_text(encoding="utf-8")
+        assert 'setAttribute("style"' not in text, f"{path.name} escribe style attribute"
+
+
 def test_el_panel_de_diagnosticos_expone_los_atributos_de_verificacion():
     html = INDEX_HTML.read_text(encoding="utf-8")
     for atributo in ("data-nodes", "data-links", "data-alerts", "data-errors", "data-ready"):
