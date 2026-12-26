@@ -39,7 +39,7 @@ ejecutado. Todo hallazgo de esta lista fue **reproducido**, no deducido.
 | Metrica | Valor medido | Donde |
 |---|---|---|
 | Suite pytest | 247 pasan, 1 falla (`test_frontend.py::test_todos_los_modulos_js_son_alcanzables_desde_main`) | `.venv\Scripts\python -m pytest -q` |
-| Escaneo del lab | 9 nodos, 10 enlaces, 30 hallazgos, 7 criticos, 13 CVE, 0 errores | `POST /api/scan` |
+| Escaneo del lab | 9 nodos, 10 enlaces, 32 hallazgos, 7 criticos, 14 CVE, 0 errores | `POST /api/scan` |
 | Documentado | 7 equipos, 18 fallas, "231 casos" | README, PLAN_DESARROLLO |
 | Comandos por equipo | Cisco 8, Huawei 7, Aruba 7, MikroTik 6, Fortinet 5 | `cli_commands` de cada driver |
 | Sesiones SSH | 1 por comando (no por equipo) | `drivers/base.py:116` + `transports/ssh.py:35` |
@@ -173,6 +173,24 @@ Commit: `feat(fase-9): autenticacion por token, origenes permitidos y sanitizado
 
 Objetivo: que cada alerta sea verdad y que ninguna falta. Antes de tocar una regla se congela una
 **matriz de casos positivos y negativos** (golden file) para que la correccion no se lose de vista.
+
+> **Estado: ejecutada (2026-12-26).** Se congelo la matriz golden del laboratorio
+> (`tests/golden/mock_lab_matrix.json`, 32 detecciones) y se corrigieron las catorce tareas:
+> aislamiento de analizadores, versionado semantico y VRP, parser de LLDP/CDP, estado de
+> puerto STP, modelo de politica con direcciones, veredicto de community SNMP, MTU y
+> subredes efectivas, identificadores por hash de contenido, estado del enlace, validacion
+> de version y de fixture, y semilla de CVE con 12 entradas verificadas contra NVD.
+> El laboratorio paso de 30 a 32 hallazgos (7 criticos, 14 avisos de CVE) y la suite
+> quedo en 428 casos en verde.
+>
+> **Desviacion documentada (T10.13):** NVD indexa el firmware de Huawei por producto
+> (`ne40e_firmware`, `cx600_firmware`) y con version exacta, sin rangos; no hay ningun
+> CVE de Huawei en NVD que cubra el train V800R018 (la version del equipo del laboratorio,
+> VRP 8.180). Por eso el equipo Huawei del laboratorio recibe el aviso de firmware
+> pendiente (`UPDATE-VRP`) y no una alerta de CVE: el motor no inventa una vulnerabilidad
+> que la fuente de verdad no respalda. La entrada de Huawei en la semilla
+> (CVE-2016-6178) esta verificada contra NVD y dispara para un equipo VRP en un train
+> afectado.
 
 | Tarea | Hallazgo | Contenido | Criterio de salida |
 |---|---|---|---|

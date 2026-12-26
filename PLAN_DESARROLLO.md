@@ -144,6 +144,7 @@ data/          cve_seed.json (generado), advisories.json
 | 2026-12-16 | 7 | completada | Roles server/host/cloud, vendor linux, driver Linux y dos nodos nuevos de laboratorio (servidor y nube ISP) |
 | 2026-12-23 | 8 | completada | Cierre de la entrega: frontend cableado (rail, inventario y paneles), copiloto en la columna derecha, inspector con cabecera persistente, debounce en el buscador, suite en verde (257 casos) y verificacion de arranque en navegador real |
 | 2026-12-26 | 9 | completada | Control de acceso a la API (cookie de sesion y token de API), origenes permitidos por el scope del servidor, inventario confinado y subredes autorizadas, sanitizado sin fugas, familia linux en la allowlist, NETCONF con verificacion de host key, suite en verde (327 casos) |
+| 2026-12-26 | 10 | completada | Motor de deteccion fiel: matriz golden congelada (32 detecciones), analizadores aislados, versionado semantico y VRP, vecindad LLDP/CDP, estado de puerto STP, politica any-any con direcciones, veredicto de community SNMP, identificadores por hash, validacion Linux real (version y fixture), semilla de CVE con 12 entradas verificadas, bus de eventos de seguridad para el despliegue en servidor, suite en verde (428 casos) |
 
 ### 5.1 Correcciones detectadas en la verificacion de Fase 6
 

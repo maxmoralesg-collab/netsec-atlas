@@ -105,6 +105,25 @@ known_exploited (KEV), summary, url, source (seed o nvd), detected_at.
 nodes, edges, findings, cve_alerts, generated_at, snapshot_id, mode,
 stats (nodes, links, findings, critical).
 
+### Evento de seguridad
+
+| Campo | Tipo | Descripcion |
+|---|---|---|
+| ts | str | Marca de tiempo UTC (ISO 8601) |
+| kind | enum | session (accion del operador), error (fallo con correlacion) o security (alerta) |
+| action | str | Nombre de la accion (scan.requested, alert.raised, ...) |
+| host | str | Nombre del servidor donde corre la plataforma |
+| app | str | Identificador de la aplicacion (netsec-atlas) |
+| severity | str | ERROR para fallos; severidad del hallazgo en las alertas |
+| ... | varios | Campos del contexto, recortados y con los secretos enmascarados |
+
+El registro vive en `backend/core/events.py`: escribe una linea JSON por evento en
+`NETSEC_EVENT_LOG` (con rotacion por tamano) y, si se configura, entrega el evento a
+syslog (UDP, RFC 5424) o a un webhook SIEM. Un colector caido nunca interrumpe la
+aplicacion y se avisa una sola vez por destino.
+
+---
+
 ## 3. Flujo de un escaneo
 
 1. POST /api/scan valida el payload y toma el lock de escaneo (single-flight).
@@ -131,6 +150,7 @@ stats (nodes, links, findings, critical).
 | GET | /api/snapshots | historial |
 | GET | /api/drift | diff entre dos snapshots (from, to) |
 | POST | /api/copilot/analyze | diagnostico (question, device_id, finding_id) |
+| GET | /api/events | bitacora de eventos (kind, limit) y contadores por familia |
 
 Errores: 400 parametro invalido, 404 recurso inexistente, 422 body invalido, 500 generico
 sin trazas (el correlation id se registra en el servidor).

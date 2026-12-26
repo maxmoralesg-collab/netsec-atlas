@@ -21,7 +21,7 @@ se muestra como texto para que el operador la aplique manualmente.
 
 El modo laboratorio simula una red corporativa chilena de 9 equipos: las 5 marcas del Top-5,
 mas un host Linux y un nodo cloud/ISP. Los hallazgos son deterministas y el laboratorio
-arranca con 30 alertas (7 criticas) y 13 avisos de CVE. No requiere hardware ni red externa.
+arranca con 32 alertas (7 criticas) y 14 avisos de CVE. No requiere hardware ni red externa.
 
 ~~~
 cd NetSec-Atlas
@@ -168,6 +168,7 @@ muestran para copia manual.
 | GET | /api/alerts | Filtros severity, category, device_id, link_id (excluyentes) |
 | GET | /api/snapshots | Historial de escaneos |
 | GET | /api/drift | Diferencias entre dos snapshots |
+| GET | /api/events | Bitacora de eventos (kind, limit) y contadores por familia |
 | POST | /api/copilot/analyze | Analisis contextualizado |
 
 Documentacion interactiva: http://127.0.0.1:8000/api/docs
@@ -225,7 +226,8 @@ El resto de rutas son de solo lectura y no requieren credencial.
 ## 7. Estructura del proyecto
 
 ~~~
-backend/core/        safety.py (allowlist), config.py, logging.py, versioning.py
+backend/core/        safety.py (allowlist), config.py, logging.py, versioning.py,
+                     events.py (bus de eventos de seguridad)
 backend/models/      schemas.py (modelo normalizado)
 backend/drivers/     5 drivers + stub PAN-OS + transportes (rest, netconf, ssh)
 backend/mock_lab/    topologia de 7 equipos y fixtures en sintaxis real
@@ -236,9 +238,11 @@ backend/copilot/     modo determinista y modo LLM BYOK
 frontend/            index.html, css, js (ES Modules), vendor/cytoscape.min.js
                      js: main, api, map, inspector, alerts, copilot (front), icons,
                      inventory y panels (layout del workspace)
-scripts/             seed_cve_db.py, verify_cve_seed.py, verify_frontend.py
-tests/               suite pytest (257 casos, incluida la validacion del frontend)
-data/                cve_seed.json (verificada contra NVD) y advisories.json
+scripts/             seed_cve_db.py, verify_cve_seed.py, verify_frontend.py,
+                     verify_interactions.py, regenerate_golden.py
+tests/               suite pytest (428 casos, incluida la validacion del frontend)
+                     golden/mock_lab_matrix.json (matriz de detecciones congelada)
+data/                cve_seed.json (12 CVE verificadas contra NVD) y advisories.json
 ~~~
 
 ---
@@ -285,7 +289,7 @@ Estos son los atributos que el frontend expone para las aserciones automaticas:
 |---|---|---|
 | #diagnostics | data-nodes | 9 |
 | #diagnostics | data-links | 10 |
-| #diagnostics | data-alerts | 30 |
+| #diagnostics | data-alerts | 32 |
 | #diagnostics | data-errors | 0 |
 | #diagnostics | data-ready | true |
 | #diagnostics | data-icons | > 0 (iconos SVG compilados en base64) |
@@ -295,7 +299,7 @@ Estos son los atributos que el frontend expone para las aserciones automaticas:
 | #inspector | data-inspector-open | true con ?select=ACC-CISCO-02 |
 | #config-viewer | data-rendered | true con ?select=ACC-CISCO-02&tab=config |
 
-Ultima ejecucion (Chrome 159.0.8154.58): 9 nodos, 10 enlaces, 30 alertas, 0 errores,
+Ultima ejecucion (Chrome 159.0.8154.58): 9 nodos, 10 enlaces, 32 alertas, 0 errores,
 17 iconos en cache, sin excepciones de JavaScript y sin avisos de CSP.
 
 ---
@@ -309,3 +313,53 @@ Ultima ejecucion (Chrome 159.0.8154.58): 9 nodos, 10 enlaces, 30 alertas, 0 erro
 - El vendor `linux` y los roles `server`, `host` y `cloud` solo funcionan en el modo
   laboratorio: la politica de solo lectura todavia no cubre la familia `linux`.
 - La remediacion es orientativa: el operador la valida antes de aplicarla.
+---
+
+## 10. Registro de eventos: bitacora para el servidor
+
+Cuando NetSec Atlas se despliega en un servidor con acceso a la red, su actividad
+tiene que poder salir del proceso: lo que hizo el operador, los errores y las
+alertas de ciberseguridad quedan registrados y se pueden entregar a un SOC.
+
+Tres familias de evento:
+
+| Familia | Cuando se emite | Contenido |
+|---|---|---|
+| session | Accion del operador (escaneo lanzado o terminado, consulta al copiloto) | modo, resultado, credencial usada, cliente |
+| error | Fallo con identificador de correlacion | descripcion del fallo y contexto, **sin traza interna** |
+| security | Alerta de ciberseguridad por hallazgo | severidad, categoria, equipos afectados, remediacion |
+
+Cada evento se escribe como una linea JSON en NETSEC_EVENT_LOG (por defecto
+data/events.jsonl), con rotacion por tamano: al superar NETSEC_EVENT_LOG_MAX_MB
+(20 MB por defecto) el fichero se renombra a .1 y se empieza uno nuevo, de modo
+que el disco no crece sin limite.
+
+Ademas del fichero, el evento puede enviarse a un colector:
+
+- **Syslog** (UDP, RFC 5424) si se define NETSEC_SYSLOG_HOST y NETSEC_SYSLOG_PORT.
+- **Webhook SIEM** (HTTP POST con Authorization: Bearer) si se define NETSEC_SIEM_URL
+  y opcionalmente NETSEC_SIEM_TOKEN.
+
+Reglas de funcionamiento:
+
+- **Un colector caido no interrumpe la aplicacion**: si el syslog o el SIEM no
+  responden, el fallo se registra una sola vez por destino (para no inundar el log)
+  y la operacion continua.
+- **Ningun secreto viaja en un evento**: las claves que contienen pass, secret,
+  token o key se enmascaran como ***REDACTED***, y los textos largos se truncan.
+- **Los eventos son de solo lectura para el operador**: el registro nunca modifica
+  un dispositivo; describe lo observado y lo que el operador deberia hacer.
+
+Consulta desde la API:
+
+~~~
+GET /api/events?kind=security&limit=50
+~~~
+
+Devuelve total, counters (eventos por familia) y events (del mas reciente al mas
+antiguo). El endpoint /api/health incluye tambien los contadores.
+
+~~~
+Invoke-RestMethod -Uri http://127.0.0.1:8000/api/events?kind=security | ConvertTo-Json
+~~~
+
