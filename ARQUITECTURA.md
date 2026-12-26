@@ -176,10 +176,41 @@ firewall_policies, configs, findings, cve_alerts, cve_cache, advisories.
 Cada tabla de datos lleva snapshot_id, lo que permite comparar dos escaneos y calcular
 config drift (hash de config por linea, interfaces y enlaces, findings nuevos y resueltos).
 
+### 5.1 Versionado del esquema
+
+El esquema esta versionado con `PRAGMA user_version`:
+
+| Version | Contenido |
+|---|---|
+| 0 | Esquema base (schema.sql). Es el estado de las bases creadas hasta la Fase 11. |
+| 1 | Indices de consultas de snapshot (`findings`, `cve_alerts`, `neighbors`, `firewall_policies`, `links`) y las columnas `links.up` y `links.speed_mbps`. |
+
+Al abrir una base con `user_version = 0` se ejecuta la migracion dentro de una
+transaccion `BEGIN IMMEDIATE` y se deja una copia de seguridad `<db>.v0.bak`. La
+migracion no borra ni reescribe datos: solo crea indices y columnas.
+
+### 5.2 Concurrencia y retencion
+
+- Una conexion por operacion (`_read` / `_write`) con `busy_timeout`: un
+  `save_snapshot` no bloquea las lecturas y una escritura espera en vez de fallar
+  con "database is locked".
+- La retencion (`NETSEC_SNAPSHOT_RETENTION`, 50 por defecto) purga en cascada los
+  snapshots antiguos, con sus filas hijas, al guardar uno nuevo.
+- `Storage.snapshot_payload(snapshot_id)` devuelve las nueve secciones de un
+  snapshot (metadatos, equipos, interfaces, vecinos, enlaces, politicas, hallazgos,
+  alertas y configuraciones) para poder reconstruir el grafo al arrancar.
+
 ## 6. Estado, concurrencia y fallos
 
 - AppState mantiene el snapshot actual en memoria y el handle de SQLite.
 - asyncio.Lock garantiza un solo escaneo activo; el segundo POST devuelve 409.
+- El escaneo recorre los equipos en paralelo (`backend/engine/concurrency.py`):
+  un semaforo acota los equipos simultaneos (`NETSEC_SCAN_CONCURRENCY`, 8 por
+  defecto, 16 como tope) y cada driver, que es bloqueante, se ejecuta en un hilo
+  aparte con `asyncio.to_thread`. El orden de los resultados y el contenido del
+  grafo son los mismos que en el recorrido en serie.
+- El arranque no re-esanea: restaura el ultimo snapshot guardado (`data_source:
+  restaurado`). Solo escanea si no hay ninguno, y en el modo configurado.
 - Escrituras SQLite bajo threading.Lock; lectura con check_same_thread=False.
 - Uvicorn con 1 worker. Sin reload en Windows.
 - Fallo por equipo: se captura, se clasifica (timeout, auth, protocol, safety_blocked) y el

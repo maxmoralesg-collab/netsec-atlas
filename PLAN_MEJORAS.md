@@ -232,6 +232,17 @@ Objetivo: que un escaneo de red real quepa en una jornada y que la base de datos
 Dependencias: T11.1 requiere T11.3 (dobles de transporte) para poder probarse sin hardware.
 Commit: `feat(fase-11): escaneo concurrente, migraciones y base con retencion`.
 
+> **Estado: ejecutada (2026-12-26).** Las nueve tareas estan implementadas:
+> escaneo concurrente con semaforo (`backend/engine/concurrency.py`), una sesion SSH
+> por equipo con reintentos solo ante fallo de red, despacho por metodo con **400**
+> para los metodos no admitidos, inventario validado (`netmiko_device_type`,
+> `verify_ssl` y credenciales obligatorias), esquema versionado con
+> `PRAGMA user_version` (migracion 0 -> 1 sin perder datos), indices de snapshot,
+> escritura que no bloquea las lecturas, retencion por purga en cascada, cache de
+> NVD completa con limite de peticiones y revalidacion offline de la semilla, y
+> arranque que restaura el ultimo snapshot en vez de re-escanear la red.
+> Los tiempos medidos quedan versionados en `BENCHMARKS.md`.
+
 ### Fase 12 — Preparar el rollout a clientes
 
 Objetivo: que un tecnico pueda llevar la plataforma a una red real con un procedimiento repetible.

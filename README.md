@@ -239,9 +239,10 @@ frontend/            index.html, css, js (ES Modules), vendor/cytoscape.min.js
                      js: main, api, map, inspector, alerts, copilot (front), icons,
                      inventory y panels (layout del workspace)
 scripts/             seed_cve_db.py, verify_cve_seed.py, verify_frontend.py,
-                     verify_interactions.py, regenerate_golden.py
-tests/               suite pytest (428 casos, incluida la validacion del frontend)
-                     golden/mock_lab_matrix.json (matriz de detecciones congelada)
+                     verify_interactions.py, verify_phase11.py, regenerate_golden.py,
+                     benchmark.py, measure_transport_coverage.py
+tests/               suite pytest (497 casos, incluida la validacion del frontend)
+tests/               golden/mock_lab_matrix.json (matriz de detecciones congelada)
 data/                cve_seed.json (12 CVE verificadas contra NVD) y advisories.json
 ~~~
 
@@ -315,7 +316,57 @@ Ultima ejecucion (Chrome 159.0.8154.58): 9 nodos, 10 enlaces, 32 alertas, 0 erro
 - La remediacion es orientativa: el operador la valida antes de aplicarla.
 ---
 
-## 10. Registro de eventos: bitacora para el servidor
+## 10. Escala y persistencia
+
+El despliegue previsto es un servidor dentro de la empresa con acceso a la red:
+el escaneo tiene que caber en una jornada y la base de datos tiene que sobrevivir
+al uso diario.
+
+**Escaneo concurrente.** Los equipos se recorren en paralelo, con un tope de
+equipos simultaneos (`NETSEC_SCAN_CONCURRENCY`, 8 por defecto y 16 como tope).
+El trabajo de cada driver es bloqueante (SSH, REST o NETCONF) y se ejecuta en un
+hilo aparte, de modo que el servidor sigue respondiendo mientras se recorre la
+red. El resultado es identico al del recorrido en serie: mismos comandos por
+equipo, mismo grafo y mismos hallazgos.
+
+**Una sesion por equipo.** El transporte SSH abre la conexion una vez y la
+reutiliza para todos los comandos de solo lectura del equipo, con tiempo de
+espera de conexion configurable (`NETSEC_CONN_TIMEOUT`) y reintentos solo ante
+fallo de red (`NETSEC_CONN_RETRIES`). Un comando de escritura se rechaza antes
+del handshake: no se abre la conexion.
+
+**Despacho por metodo.** El inventario declara el metodo de transporte de cada
+equipo (`ssh`, `restapi`, `netconf`). Un metodo no admitido se rechaza con
+**400** antes de escanear, y un equipo `restapi` en el puerto 443 nunca intenta
+SSH. El inventario tambien declara `netmiko_device_type` y `verify_ssl`, y las
+variables de entorno de credenciales tienen que existir: si falta alguna, el
+error es rapido y nombra la variable que falta.
+
+**Base de datos duradera.** El esquema esta versionado con `PRAGMA
+user_version`: al abrir una base existente se migra sin perder datos (y se
+deja una copia `.bak`). Los indices de `neighbors`, `firewall_policies`,
+`cve_alerts`, `findings` y `links` hacen que las consultas de snapshot no
+recorran la tabla entera, y la escritura usa una transaccion propia con
+`busy_timeout`, de modo que un `save_snapshot` no bloquea las lecturas.
+La retencion (`NETSEC_SNAPSHOT_RETENTION`, 50 snapshots) purga los antiguos en
+cascada al guardar uno nuevo.
+
+**Arranque sin re-escanear.** Si la base tiene un snapshot, el servidor restaura
+el grafo y responde con el ultimo estado conocido sin tocar la red; solo escanea
+cuando no hay ninguno, y lo hace en el modo configurado (`NETSEC_MODE`). El
+endpoint `/api/health` informa del origen de los datos con `data_source`
+(`restaurado`, `escaneado` o `ninguno`).
+
+**Tiempos medidos.** `BENCHMARKS.md` recoge la medicion reproducible por
+equipo y por comando, y el factor que aporta la concurrencia:
+
+~~~
+.venv/Scripts/python scripts/benchmark.py --write
+~~~
+
+---
+
+## 11. Registro de eventos: bitacora para el servidor
 
 Cuando NetSec Atlas se despliega en un servidor con acceso a la red, su actividad
 tiene que poder salir del proceso: lo que hizo el operador, los errores y las
