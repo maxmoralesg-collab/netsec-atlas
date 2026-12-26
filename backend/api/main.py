@@ -18,11 +18,13 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from urllib.parse import urlsplit
 
 from ..core.config import get_settings
+from ..core.events import emit_error
 from ..core.logging import configure_logging, get_logger
 from .deps import SESSION_COOKIE, get_state
 from .routes_alerts import router as alerts_router
 from .routes_copilot import router as copilot_router
 from .routes_devices import router as devices_router
+from .routes_events import router as events_router
 from .routes_scan import router as scan_router
 from .routes_topology import router as topology_router
 
@@ -221,6 +223,13 @@ def create_app() -> FastAPI:
     async def unhandled_exception_handler(request: Request, exc: Exception):
         correlation_id = f"err-{id(exc)}"
         LOGGER.error("Error no controlado [%s] en %s", correlation_id, request.url.path)
+        emit_error(
+            str(exc) or exc.__class__.__name__,
+            action="api.unhandled_error",
+            correlation_id=correlation_id,
+            path=request.url.path,
+            method=request.method,
+        )
         return apply_security_headers(
             JSONResponse(
                 status_code=500,
@@ -243,6 +252,7 @@ def create_app() -> FastAPI:
     app.include_router(scan_router)
     app.include_router(alerts_router)
     app.include_router(copilot_router)
+    app.include_router(events_router)
 
     if FRONTEND_DIR.exists():
         app.mount("/", StaticFiles(directory=str(FRONTEND_DIR), html=True), name="frontend")

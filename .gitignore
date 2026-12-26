@@ -15,6 +15,7 @@ venv/
 # Artefactos locales
 artifacts/
 data/*.db
+data/*.jsonl
 
 # Editores
 .vscode/

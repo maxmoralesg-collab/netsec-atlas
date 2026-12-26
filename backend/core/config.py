@@ -86,6 +86,13 @@ class Settings:
     api_token: str = field(repr=False)
     allowed_subnets: str
     inventory_dir: str
+    # --- Registro de eventos (despliegue en servidor) ---
+    event_log: str
+    event_log_max_mb: int
+    syslog_host: str
+    syslog_port: int
+    siem_url: str
+    siem_token: str = field(repr=False)
 
     @property
     def llm_enabled(self) -> bool:
@@ -116,4 +123,12 @@ def get_settings() -> Settings:
         inventory_dir=_absolute_path(
             _env("NETSEC_INVENTORY_DIR", str(PROJECT_ROOT)), str(PROJECT_ROOT)
         ),
+        event_log=_absolute_path(
+            _env("NETSEC_EVENT_LOG", "data/events.jsonl"), "data/events.jsonl"
+        ),
+        event_log_max_mb=_env_int("NETSEC_EVENT_LOG_MAX_MB", 20),
+        syslog_host=_env("NETSEC_SYSLOG_HOST", "").strip(),
+        syslog_port=_env_int("NETSEC_SYSLOG_PORT", 514),
+        siem_url=_env("NETSEC_SIEM_URL", "").strip(),
+        siem_token=_env("NETSEC_SIEM_TOKEN", ""),
     )

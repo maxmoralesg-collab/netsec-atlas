@@ -65,6 +65,18 @@ def _subnet_of(interface: Interface | None) -> str:
     return str(network)
 
 
+def _link_up(a_interface: Interface | None, b_interface: Interface | None) -> bool:
+    """Estado real del enlace deducido del estado de sus interfaces.
+
+    Un puerto en shutdown deja el enlace caido. Si no se conoce el estado de
+    ningun extremo, el enlace se considera activo.
+    """
+    estados = [i.is_up for i in (a_interface, b_interface) if i is not None]
+    if not estados:
+        return True
+    return all(estados)
+
+
 def _infer_layer(
     a_interface: Interface | None, b_interface: Interface | None, protocols: set[str]
 ) -> LinkLayer:
@@ -167,6 +179,7 @@ def build_graph(
                 b_device_id=b_device_id,
                 b_interface=b_name,
                 layer=layer,
+                up=_link_up(a_interface, b_interface),
                 discovery_protocol="/".join(sorted(accumulator.protocols)),
                 speed_mbps=(a_interface.speed_mbps if a_interface else None),
                 mtu_a=a_interface.mtu if a_interface else None,

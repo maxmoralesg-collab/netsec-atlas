@@ -398,7 +398,7 @@ def verificar(
                 fallos.append(f"{nombre}: el control no respondio como se espera (valor: {valor})")
         if captura:
             control.capturar(captura)
-            detalle.append(("captura de pantalla", captura))
+            detalle.append((f"captura de pantalla ({captura})", True))
         return not fallos, fallos, detalle
     finally:
         if control is not None:

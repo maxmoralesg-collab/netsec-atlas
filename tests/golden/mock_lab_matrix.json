@@ -1,0 +1,400 @@
+{
+  "conteos": {
+    "alertas_cve": 14,
+    "criticos": 7,
+    "enlaces": 10,
+    "equipos": 9,
+    "errores": 0,
+    "hallazgos": 32
+  },
+  "descripcion": "Matriz golden del laboratorio simulado (mock_lab).",
+  "equipos_con_alerta": [
+    "ACC-ARUBA-01",
+    "ACC-CISCO-02",
+    "BRANCH-MK-02",
+    "CORE-CISCO-01",
+    "DIST-HUAWEI-01",
+    "FW-EDGE-FORTI01",
+    "RTR-ISP-MK01"
+  ],
+  "hallazgos": [
+    {
+      "categoria": "cli_hardening",
+      "enlace": null,
+      "equipos": [
+        "BRANCH-MK-02"
+      ],
+      "id": "F-14-21bc940d",
+      "remediacion": true,
+      "severidad": "CRITICAL",
+      "titulo": "Servicios de administracion expuestos en la interfaz WAN"
+    },
+    {
+      "categoria": "cli_hardening",
+      "enlace": null,
+      "equipos": [
+        "ACC-CISCO-02"
+      ],
+      "id": "F-12-c6199c11",
+      "remediacion": true,
+      "severidad": "HIGH",
+      "titulo": "Telnet habilitado: las credenciales viajan en texto plano"
+    },
+    {
+      "categoria": "cli_hardening",
+      "enlace": null,
+      "equipos": [
+        "DIST-HUAWEI-01"
+      ],
+      "id": "F-13-7d483f8b",
+      "remediacion": true,
+      "severidad": "HIGH",
+      "titulo": "SNMP v1/v2c habilitado con community debil"
+    },
+    {
+      "categoria": "cli_hardening",
+      "enlace": null,
+      "equipos": [
+        "RTR-ISP-MK01"
+      ],
+      "id": "F-15-468376b6",
+      "remediacion": true,
+      "severidad": "MEDIUM",
+      "titulo": "Resolutor DNS abierto: el equipo resuelve para cualquier origen"
+    },
+    {
+      "categoria": "cve_update",
+      "enlace": null,
+      "equipos": [
+        "RTR-ISP-MK01"
+      ],
+      "id": "F-18-1abc1976",
+      "remediacion": true,
+      "severidad": "CRITICAL",
+      "titulo": "CVE-2026-67278 afecta a RTR-ISP-MK01"
+    },
+    {
+      "categoria": "cve_update",
+      "enlace": null,
+      "equipos": [
+        "FW-EDGE-FORTI01"
+      ],
+      "id": "F-18-491c1080",
+      "remediacion": true,
+      "severidad": "CRITICAL",
+      "titulo": "CVE-2024-21762 afecta a FW-EDGE-FORTI01"
+    },
+    {
+      "categoria": "cve_update",
+      "enlace": null,
+      "equipos": [
+        "BRANCH-MK-02"
+      ],
+      "id": "F-18-570a9d5f",
+      "remediacion": true,
+      "severidad": "CRITICAL",
+      "titulo": "CVE-2026-67278 afecta a BRANCH-MK-02"
+    },
+    {
+      "categoria": "cve_update",
+      "enlace": null,
+      "equipos": [
+        "CORE-CISCO-01"
+      ],
+      "id": "F-18-6ad1822a",
+      "remediacion": true,
+      "severidad": "CRITICAL",
+      "titulo": "CVE-2023-20198 afecta a CORE-CISCO-01"
+    },
+    {
+      "categoria": "cve_update",
+      "enlace": null,
+      "equipos": [
+        "ACC-ARUBA-01"
+      ],
+      "id": "F-18-c521d31d",
+      "remediacion": true,
+      "severidad": "HIGH",
+      "titulo": "CVE-2022-23679 afecta a ACC-ARUBA-01"
+    },
+    {
+      "categoria": "cve_update",
+      "enlace": null,
+      "equipos": [
+        "ACC-ARUBA-01"
+      ],
+      "id": "F-18-ffd153fa",
+      "remediacion": true,
+      "severidad": "HIGH",
+      "titulo": "CVE-2022-23680 afecta a ACC-ARUBA-01"
+    },
+    {
+      "categoria": "cve_update",
+      "enlace": null,
+      "equipos": [
+        "CORE-CISCO-01"
+      ],
+      "id": "F-18-00793723",
+      "remediacion": true,
+      "severidad": "MEDIUM",
+      "titulo": "Firmware pendiente de actualizacion en CORE-CISCO-01"
+    },
+    {
+      "categoria": "cve_update",
+      "enlace": null,
+      "equipos": [
+        "FW-EDGE-FORTI01"
+      ],
+      "id": "F-18-3594d238",
+      "remediacion": true,
+      "severidad": "MEDIUM",
+      "titulo": "Firmware pendiente de actualizacion en FW-EDGE-FORTI01"
+    },
+    {
+      "categoria": "cve_update",
+      "enlace": null,
+      "equipos": [
+        "BRANCH-MK-02"
+      ],
+      "id": "F-18-5f071f05",
+      "remediacion": true,
+      "severidad": "MEDIUM",
+      "titulo": "CVE-2023-41570 afecta a BRANCH-MK-02"
+    },
+    {
+      "categoria": "cve_update",
+      "enlace": null,
+      "equipos": [
+        "ACC-ARUBA-01"
+      ],
+      "id": "F-18-8920dfdf",
+      "remediacion": true,
+      "severidad": "MEDIUM",
+      "titulo": "Firmware pendiente de actualizacion en ACC-ARUBA-01"
+    },
+    {
+      "categoria": "cve_update",
+      "enlace": null,
+      "equipos": [
+        "RTR-ISP-MK01"
+      ],
+      "id": "F-18-ac761d22",
+      "remediacion": true,
+      "severidad": "MEDIUM",
+      "titulo": "Firmware pendiente de actualizacion en RTR-ISP-MK01"
+    },
+    {
+      "categoria": "cve_update",
+      "enlace": null,
+      "equipos": [
+        "DIST-HUAWEI-01"
+      ],
+      "id": "F-18-cb121fe2",
+      "remediacion": true,
+      "severidad": "MEDIUM",
+      "titulo": "Firmware pendiente de actualizacion en DIST-HUAWEI-01"
+    },
+    {
+      "categoria": "cve_update",
+      "enlace": null,
+      "equipos": [
+        "ACC-CISCO-02"
+      ],
+      "id": "F-18-ce696c41",
+      "remediacion": true,
+      "severidad": "MEDIUM",
+      "titulo": "Firmware pendiente de actualizacion en ACC-CISCO-02"
+    },
+    {
+      "categoria": "cve_update",
+      "enlace": null,
+      "equipos": [
+        "BRANCH-MK-02"
+      ],
+      "id": "F-18-d90fef45",
+      "remediacion": true,
+      "severidad": "MEDIUM",
+      "titulo": "Firmware pendiente de actualizacion en BRANCH-MK-02"
+    },
+    {
+      "categoria": "firewall_policy",
+      "enlace": null,
+      "equipos": [
+        "FW-EDGE-FORTI01"
+      ],
+      "id": "F-16-dd7510d7",
+      "remediacion": true,
+      "severidad": "CRITICAL",
+      "titulo": "Politica any-any sin inspeccion UTM ni IPS"
+    },
+    {
+      "categoria": "firewall_policy",
+      "enlace": null,
+      "equipos": [
+        "FW-EDGE-FORTI01"
+      ],
+      "id": "F-17-63e4d635",
+      "remediacion": true,
+      "severidad": "HIGH",
+      "titulo": "Administracion del firewall expuesta hacia la WAN"
+    },
+    {
+      "categoria": "incompatibility",
+      "enlace": "CORE-CISCO-01~GigabitEthernet1/0/24--DIST-HUAWEI-01~XGE1/0/24",
+      "equipos": [
+        "CORE-CISCO-01",
+        "DIST-HUAWEI-01"
+      ],
+      "id": "F-01-0313c149",
+      "remediacion": true,
+      "severidad": "HIGH",
+      "titulo": "VLAN nativa de trunk divergente entre los extremos"
+    },
+    {
+      "categoria": "incompatibility",
+      "enlace": "CORE-CISCO-01~TenGigabitEthernet1/1/1--RTR-ISP-MK01~sfp-sfpplus1",
+      "equipos": [
+        "CORE-CISCO-01",
+        "RTR-ISP-MK01"
+      ],
+      "id": "F-06-62d36678",
+      "remediacion": true,
+      "severidad": "HIGH",
+      "titulo": "Parametros OSPF divergentes entre los extremos"
+    },
+    {
+      "categoria": "incompatibility",
+      "enlace": "ACC-CISCO-02~GigabitEthernet0/23--BRANCH-MK-02~ether3",
+      "equipos": [
+        "ACC-CISCO-02",
+        "BRANCH-MK-02"
+      ],
+      "id": "F-07-a8445bf3",
+      "remediacion": true,
+      "severidad": "HIGH",
+      "titulo": "Subredes L3 inconsistentes en el enlace"
+    },
+    {
+      "categoria": "incompatibility",
+      "enlace": "ACC-ARUBA-01~1/1/51--BRANCH-MK-02~ether2",
+      "equipos": [
+        "ACC-ARUBA-01",
+        "BRANCH-MK-02"
+      ],
+      "id": "F-05-70945d04",
+      "remediacion": true,
+      "severidad": "LOW",
+      "titulo": "Descubrimiento asimetrico: un extremo no reporta al vecino"
+    },
+    {
+      "categoria": "incompatibility",
+      "enlace": "ACC-ARUBA-01~1/1/49--DIST-HUAWEI-01~XGE1/0/23",
+      "equipos": [
+        "ACC-ARUBA-01",
+        "DIST-HUAWEI-01"
+      ],
+      "id": "F-05-95ca2d60",
+      "remediacion": true,
+      "severidad": "LOW",
+      "titulo": "Descubrimiento asimetrico: un extremo no reporta al vecino"
+    },
+    {
+      "categoria": "incompatibility",
+      "enlace": "CORE-CISCO-01~GigabitEthernet1/0/24--DIST-HUAWEI-01~XGE1/0/24",
+      "equipos": [
+        "CORE-CISCO-01",
+        "DIST-HUAWEI-01"
+      ],
+      "id": "F-02-76833158",
+      "remediacion": true,
+      "severidad": "MEDIUM",
+      "titulo": "Listas de VLANs permitidas divergentes en el trunk"
+    },
+    {
+      "categoria": "incompatibility",
+      "enlace": "CORE-CISCO-01~GigabitEthernet1/0/24--DIST-HUAWEI-01~XGE1/0/24",
+      "equipos": [
+        "CORE-CISCO-01",
+        "DIST-HUAWEI-01"
+      ],
+      "id": "F-03-8a17e19c",
+      "remediacion": true,
+      "severidad": "MEDIUM",
+      "titulo": "MTU divergente entre los extremos del enlace"
+    },
+    {
+      "categoria": "incompatibility",
+      "enlace": "ACC-ARUBA-01~1/1/50--ACC-CISCO-02~GigabitEthernet0/24",
+      "equipos": [
+        "ACC-ARUBA-01",
+        "ACC-CISCO-02"
+      ],
+      "id": "F-04-7040849c",
+      "remediacion": true,
+      "severidad": "MEDIUM",
+      "titulo": "Velocidad o duplex divergentes en el enlace"
+    },
+    {
+      "categoria": "loop",
+      "enlace": "CORE-CISCO-01~GigabitEthernet1/0/24--DIST-HUAWEI-01~XGE1/0/24",
+      "equipos": [
+        "CORE-CISCO-01",
+        "DIST-HUAWEI-01"
+      ],
+      "id": "F-08-bf535671",
+      "remediacion": true,
+      "severidad": "CRITICAL",
+      "titulo": "Conflicto de modo STP entre fabricantes (PVST+ contra MSTP)"
+    },
+    {
+      "categoria": "loop",
+      "enlace": null,
+      "equipos": [
+        "ACC-CISCO-02"
+      ],
+      "id": "F-09-7ad74d65",
+      "remediacion": true,
+      "severidad": "HIGH",
+      "titulo": "Switch de acceso configurado como Root Bridge"
+    },
+    {
+      "categoria": "loop",
+      "enlace": "ACC-ARUBA-01~1/1/50--ACC-CISCO-02~GigabitEthernet0/24",
+      "equipos": [
+        "ACC-ARUBA-01",
+        "ACC-CISCO-02",
+        "CORE-CISCO-01",
+        "DIST-HUAWEI-01"
+      ],
+      "id": "F-11-f27b97de",
+      "remediacion": true,
+      "severidad": "HIGH",
+      "titulo": "Ciclo en el dominio L2 sin confirmacion de puerto bloqueado por STP"
+    },
+    {
+      "categoria": "loop",
+      "enlace": null,
+      "equipos": [
+        "ACC-ARUBA-01"
+      ],
+      "id": "F-10-8e08dea7",
+      "remediacion": true,
+      "severidad": "MEDIUM",
+      "titulo": "Puerto de acceso sin proteccion BPDU ni deteccion de loop"
+    }
+  ],
+  "modo": "mock_lab",
+  "por_categoria": {
+    "cli_hardening": 4,
+    "cve_update": 14,
+    "firewall_policy": 2,
+    "incompatibility": 8,
+    "loop": 4
+  },
+  "por_severidad": {
+    "CRITICAL": 7,
+    "HIGH": 10,
+    "LOW": 2,
+    "MEDIUM": 13
+  }
+}

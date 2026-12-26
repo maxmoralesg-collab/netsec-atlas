@@ -7,6 +7,7 @@ timers y area OSPF y subredes L3 inconsistentes.
 from __future__ import annotations
 
 from ..auditor_context import AuditContext
+from ...models.schemas import InterfaceMode, LinkLayer
 
 RULE_NATIVE_VLAN = "link.native_vlan_mismatch"
 RULE_ALLOWED_VLAN = "link.allowed_vlan_mismatch"
@@ -15,6 +16,44 @@ RULE_SPEED = "link.speed_duplex_mismatch"
 RULE_ASYMMETRIC = "link.asymmetric_discovery"
 RULE_OSPF = "link.ospf_mismatch"
 RULE_SUBNET = "link.subnet_mismatch"
+
+# MTU efectivo de Ethernet cuando el fabricante no declara ninguno.
+DEFAULT_MTU = 1500
+# PVID por defecto de VRP (Huawei): la VLAN 1 si no hay "port trunk pvid vlan".
+VRP_DEFAULT_PVID = 1
+# Prefijos de un solo host (/31 y /32): compatibles por diseno en enlaces punto a punto.
+POINT_TO_POINT_PREFIXES = {31, 32}
+
+
+def _effective_native_vlan(ctx: AuditContext, device_id: str, interface) -> int | None:
+    """VLAN nativa efectiva del puerto, o None si se desconoce.
+
+    En VRP el PVID por defecto es la VLAN 1 y la instruccion "port trunk pvid vlan"
+    puede omitirse, asi que ese valor por defecto se materializa. En el resto de
+    fabricantes un valor ausente significa "no declarado" y no se puede comparar.
+    """
+    if interface.native_vlan is not None:
+        return interface.native_vlan
+    device = ctx.devices.get(device_id)
+    if (
+        device is not None
+        and device.vendor.value == "huawei"
+        and interface.mode is InterfaceMode.TRUNK
+    ):
+        return VRP_DEFAULT_PVID
+    return None
+
+
+def _effective_mtu(interface) -> int:
+    """MTU efectivo del puerto: el declarado o el valor por defecto de Ethernet."""
+    if interface.mtu is not None:
+        return interface.mtu
+    return DEFAULT_MTU
+
+
+def _is_point_to_point(*prefixes: int | None) -> bool:
+    """True si alguno de los prefijos es /31 o /32 (enlace punto a punto)."""
+    return any(prefix in POINT_TO_POINT_PREFIXES for prefix in prefixes if prefix)
 
 
 def analyze(ctx: AuditContext) -> list[dict]:
@@ -25,27 +64,27 @@ def analyze(ctx: AuditContext) -> list[dict]:
         devices = [link.a_device_id, link.b_device_id]
 
         if a and b:
-            if (
-                a.native_vlan is not None
-                and b.native_vlan is not None
-                and a.native_vlan != b.native_vlan
-            ):
+            native_a = _effective_native_vlan(ctx, link.a_device_id, a)
+            native_b = _effective_native_vlan(ctx, link.b_device_id, b)
+            if native_a is not None and native_b is not None and native_a != native_b:
                 findings.append(
                     {
                         "rule": RULE_NATIVE_VLAN,
                         "title": "VLAN nativa de trunk divergente entre los extremos",
                         "description": (
                             f"El enlace {a.name} ({a.device_id}) usa VLAN nativa "
-                            f"{a.native_vlan} mientras {b.name} ({b.device_id}) usa {b.native_vlan}. "
+                            f"{native_a} mientras {b.name} ({b.device_id}) usa {native_b}. "
                             "El trafico sin etiqueta viaja en VLANes distintas y se pierde."
                         ),
                         "devices": devices,
                         "link_id": link.id,
                         "evidence": [
-                            f"{a.device_id}: {a.name} native vlan {a.native_vlan}",
-                            f"{b.device_id}: {b.name} native vlan {b.native_vlan}",
+                            f"{a.device_id}: {a.name} native vlan {native_a}"
+                            + ("" if a.native_vlan is not None else " (PVID por defecto)"),
+                            f"{b.device_id}: {b.name} native vlan {native_b}"
+                            + ("" if b.native_vlan is not None else " (PVID por defecto)"),
                         ],
-                        "context": {"a_value": a.native_vlan, "b_value": b.native_vlan},
+                        "context": {"a_value": native_a, "b_value": native_b},
                     }
                 )
 
@@ -71,23 +110,27 @@ def analyze(ctx: AuditContext) -> list[dict]:
                     }
                 )
 
-            if a.mtu and b.mtu and a.mtu != b.mtu:
+            mtu_a = _effective_mtu(a)
+            mtu_b = _effective_mtu(b)
+            if mtu_a != mtu_b:
                 findings.append(
                     {
                         "rule": RULE_MTU,
                         "title": "MTU divergente entre los extremos del enlace",
                         "description": (
-                            f"{a.name} ({a.device_id}) opera con MTU {a.mtu} y {b.name} "
-                            f"({b.device_id}) con MTU {b.mtu}. Los paquetes grandes se descartan "
+                            f"{a.name} ({a.device_id}) opera con MTU {mtu_a} y {b.name} "
+                            f"({b.device_id}) con MTU {mtu_b}. Los paquetes grandes se descartan "
                             "de forma intermitente."
                         ),
                         "devices": devices,
                         "link_id": link.id,
                         "evidence": [
-                            f"{a.device_id}: {a.name} mtu {a.mtu}",
-                            f"{b.device_id}: {b.name} mtu {b.mtu}",
+                            f"{a.device_id}: {a.name} mtu {mtu_a}"
+                            + ("" if a.mtu is not None else " (por defecto)"),
+                            f"{b.device_id}: {b.name} mtu {mtu_b}"
+                            + ("" if b.mtu is not None else " (por defecto)"),
                         ],
-                        "context": {"a_value": a.mtu, "b_value": b.mtu},
+                        "context": {"a_value": mtu_a, "b_value": mtu_b},
                     }
                 )
 
@@ -158,7 +201,14 @@ def analyze(ctx: AuditContext) -> list[dict]:
                         }
                     )
 
-            if a.ip_address and b.ip_address and a.prefix_len and b.prefix_len:
+            if (
+                link.layer is LinkLayer.L3
+                and a.ip_address
+                and b.ip_address
+                and a.prefix_len
+                and b.prefix_len
+                and not _is_point_to_point(a.prefix_len, b.prefix_len)
+            ):
                 if link.subnet_a and link.subnet_b and link.subnet_a != link.subnet_b:
                     findings.append(
                         {
@@ -175,33 +225,50 @@ def analyze(ctx: AuditContext) -> list[dict]:
                                 f"{a.device_id}: {a.ip_address}/{a.prefix_len} ({link.subnet_a})",
                                 f"{b.device_id}: {b.ip_address}/{b.prefix_len} ({link.subnet_b})",
                             ],
-                            "context": {},
+                            "context": {
+                                "a_value": link.subnet_a,
+                                "b_value": link.subnet_b,
+                            },
                         }
                     )
 
         if link.one_sided:
+            # Un enlace con una sola punta descubierta es asimetrico, sea cual sea el
+            # fabricante: no se exige que el extremo silencioso tenga LLDP deshabilitado.
             a_reports = ctx.reported(link.a_device_id, link.a_interface, link.b_device_id)
             silent_device = link.b_device_id if a_reports else link.a_device_id
             silent_interface = link.b_interface if a_reports else link.a_interface
+            reporting_device = link.a_device_id if a_reports else link.b_device_id
+            reporting_interface = link.a_interface if a_reports else link.b_interface
             silent = ctx.interface_of(silent_device, silent_interface)
-            if silent is not None and not silent.lldp_enabled:
-                findings.append(
-                    {
-                        "rule": RULE_ASYMMETRIC,
-                        "title": "Descubrimiento asimetrico: un extremo no reporta al vecino",
-                        "description": (
-                            f"{silent_device} tiene LLDP deshabilitado en {silent_interface} y "
-                            "no anuncia ni descubre al vecino, mientras el otro extremo si lo "
-                            "detecta. La visibilidad de la red queda incompleta y el cambio de "
-                            "enlace no se detecta."
-                        ),
-                        "devices": devices,
-                        "link_id": link.id,
-                        "evidence": [
-                            f"{silent_device}: {silent_interface} con LLDP deshabilitado",
-                            f"vecino detectado solo desde un extremo del enlace",
-                        ],
-                        "context": {},
-                    }
-                )
+            discovery_off = silent is not None and not silent.lldp_enabled
+            reason = (
+                f"tiene el descubrimiento deshabilitado en {silent_interface}"
+                if discovery_off
+                else f"no anuncia ni descubre al vecino desde {silent_interface}"
+            )
+            findings.append(
+                {
+                    "rule": RULE_ASYMMETRIC,
+                    "title": "Descubrimiento asimetrico: un extremo no reporta al vecino",
+                    "description": (
+                        f"El enlace {link.id} se descubre solo desde {reporting_device}: "
+                        f"{silent_device} {reason}, mientras el otro extremo si lo detecta. "
+                        "La visibilidad de la red queda incompleta y el cambio de enlace "
+                        "no se detecta."
+                    ),
+                    "devices": devices,
+                    "link_id": link.id,
+                    "evidence": [
+                        f"{reporting_device}: reporta al vecino desde {reporting_interface}",
+                        f"{silent_device}: {silent_interface} sin reportar al vecino"
+                        + (" (descubrimiento deshabilitado)" if discovery_off else ""),
+                    ],
+                    "context": {
+                        "silent_device": silent_device,
+                        "silent_interface": silent_interface,
+                        "discovery_disabled": discovery_off,
+                    },
+                }
+            )
     return findings

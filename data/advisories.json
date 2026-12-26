@@ -17,6 +17,12 @@
     "summary": "IOS-XE 17.6.3 anterior al train recomendado con los parches de la Web UI",
     "url": "https://sec.cloudapps.cisco.com/security/center/publicationListing.x"
   },
+  "ios": {
+    "vendor": "cisco",
+    "recommended_version": "15.2(4)S7",
+    "summary": "IOS 15.2 anterior al ultimo parche publicado del train 15.2",
+    "url": "https://sec.cloudapps.cisco.com/security/center/publicationListing.x"
+  },
   "aos-cx": {
     "vendor": "aruba",
     "recommended_version": "10.13.10",

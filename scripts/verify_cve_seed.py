@@ -1,7 +1,9 @@
 """Revalida la semilla local de CVEs contra la API NVD 2.0.
 
-Falla si alguna entrada no puede confirmarse (CVE inexistente, CVSS distinto o rangos
-que ya no aparecen en el registro vigente).
+Falla si alguna entrada no puede confirmarse (CVE inexistente, CVSS distinto o el
+producto con el que se verifico ya no aparece en el registro vigente). El CPE
+verificado se toma de la propia entrada (\"cpe_prefixes\"), no del nombre del
+producto, porque NVD indexa el firmware de cada familia con su propio CPE.
 """
 
 from __future__ import annotations
@@ -69,11 +71,19 @@ def main() -> int:
                 for node in configuration.get("nodes", []) or []
                 for match in node.get("cpeMatch", []) or []
             }
-            expected = f"cpe:2.3:o:{entry['vendor']}:{entry['product'].replace('-', '_')}"
-            if expected not in prefixes:
+            esperados = set(entry.get("cpe_prefixes") or [])
+            if not esperados:
+                esperados = {
+                    f"cpe:2.3:o:{entry['vendor']}:{entry['product'].replace('-', '_')}"
+                }
+            ausentes = esperados - prefixes
+            if ausentes:
                 failures.append(
-                    f"{cve_id}: el producto {expected} no aparece en las configuraciones de NVD"
+                    f"{cve_id}: el producto {', '.join(sorted(ausentes))} no aparece "
+                    "en las configuraciones de NVD"
                 )
+            if not entry.get("reviewed_at"):
+                failures.append(f"{cve_id}: la entrada no tiene reviewed_at")
             print(f"[check] {cve_id}: cvss={cvss} ok")
     if failures:
         print("\nFALLOS:")

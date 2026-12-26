@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from ..copilot.agent import Copilot
-from .deps import get_state, require_write_access
+from ..core.events import emit_session
+from .deps import auth_method, get_state, require_write_access
 
 router = APIRouter(prefix="/api/copilot", tags=["copiloto"])
 
@@ -26,7 +27,7 @@ class CopilotRequest(BaseModel):
 
 
 @router.post("/analyze", dependencies=[Depends(require_write_access)])
-def analyze(payload: CopilotRequest) -> dict:
+def analyze(payload: CopilotRequest, request: Request) -> dict:
     """Analiza la topologia y las alertas vigentes para responder al ingeniero."""
     state = get_state()
     graph = state.graph
@@ -49,6 +50,13 @@ def analyze(payload: CopilotRequest) -> dict:
             raise HTTPException(
                 status_code=404, detail=f"Hallazgo inexistente: {payload.finding_id}"
             )
+    emit_session(
+        "copilot.query",
+        question_length=len(payload.question),
+        device_id=payload.device_id,
+        finding_id=payload.finding_id,
+        auth=auth_method(request),
+    )
     copilot = Copilot(state.settings)
     answer = copilot.analyze(
         question=payload.question,
@@ -58,5 +66,11 @@ def analyze(payload: CopilotRequest) -> dict:
         finding_id=payload.finding_id,
         device_config=device_config,
         device_label=device_label,
+    )
+    emit_session(
+        "copilot.answered",
+        mode=answer.mode,
+        degraded=answer.degraded,
+        sources=len(answer.sources),
     )
     return answer.as_dict()

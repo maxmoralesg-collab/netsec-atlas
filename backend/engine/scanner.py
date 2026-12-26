@@ -2,7 +2,8 @@
 
 Recorre el inventario, recolecta los snapshots con los drivers, construye el grafo,
 ejecuta la auditoria y persiste el resultado. Un fallo por equipo no detiene el escaneo:
-se registra y el snapshot queda marcado como parcial.
+se registra y el snapshot queda marcado como parcial. Lo mismo ocurre con un analizador
+que falla: el resto de la auditoria sigue y el detalle del fallo queda en el snapshot.
 """
 
 from __future__ import annotations
@@ -36,6 +37,12 @@ class ScanResult:
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _describe_error(entry: dict) -> str:
+    """Resume un fallo de escaneo (de equipo o de analizador) para la nota."""
+    origen = entry.get("device_id") or entry.get("rule") or "escaneo"
+    return f"{origen}: {entry.get('error', '')}"
 
 
 def mock_lab_specs() -> list[DeviceSpec]:
@@ -164,24 +171,26 @@ class Scanner:
                 inventory_path or getattr(get_settings(), "inventory_path", "inventory.yaml")
             )
         snapshots, errors = self._collect(specs)
-        graph = self._build(snapshots, errors, mode)
+        graph, analyzer_errors = self._build(snapshots, errors, mode)
+        fallos = list(errors) + list(analyzer_errors)
+        status = "partial" if fallos else "ok"
         snapshot_id = self.storage.save_snapshot(
             graph,
             mode=mode,
-            status="partial" if errors else "ok",
+            status=status,
             devices=[s.device for s in snapshots],
             interfaces={s.device.id: s.interfaces for s in snapshots},
             neighbors={s.device.id: s.neighbors for s in snapshots},
             policies={s.device.id: s.firewall_policies for s in snapshots},
             configs={s.device.id: s.device.raw_config for s in snapshots},
-            note="; ".join(f"{e['device_id']}: {e['error']}" for e in errors),
+            note="; ".join(_describe_error(e) for e in fallos),
         )
         return ScanResult(
             graph=graph,
             snapshots=snapshots,
             snapshot_id=snapshot_id,
-            status="partial" if errors else "ok",
-            errors=errors,
+            status=status,
+            errors=fallos,
         )
 
     def _collect(self, specs: list[DeviceSpec]) -> tuple[list[DeviceSnapshot], list[dict]]:
@@ -217,13 +226,28 @@ class Scanner:
 
     def _build(
         self, snapshots: list[DeviceSnapshot], errors: list[dict], mode: str
-    ) -> TopologyGraph:
+    ) -> tuple[TopologyGraph, list[dict]]:
         devices = {s.device.id: s.device for s in snapshots}
         interfaces = {s.device.id: s.interfaces for s in snapshots}
         neighbors = {s.device.id: s.neighbors for s in snapshots}
         graph = build_graph(devices, interfaces, neighbors)
         ctx = self.auditor.build_context(snapshots)
-        findings, alerts = self.auditor.audit(ctx, graph.edges)
+        findings: list = []
+        alerts: list = []
+        analyzer_errors: list[dict] = []
+        try:
+            resultado = self.auditor.audit(ctx, graph.edges)
+            if isinstance(resultado, tuple) and len(resultado) == 3:
+                findings, alerts, analyzer_errors = resultado
+            else:
+                findings, alerts = resultado
+        except Exception as exc:
+            # Un fallo de la auditoria no puede perder el snapshot: se registra
+            # y el resto del escaneo se persiste igual.
+            LOGGER.warning("La auditoria fallo: %s", exc)
+            analyzer_errors.append(
+                {"rule": "auditor", "error": str(exc) or exc.__class__.__name__, "kind": "analyzer"}
+            )
         graph.findings = findings
         graph.cve_alerts = alerts
         graph.mode = mode
@@ -235,6 +259,6 @@ class Scanner:
             "findings": len(findings),
             "critical": len([f for f in findings if f.severity.value == "CRITICAL"]),
             "cve_alerts": len(alerts),
-            "errors": len(errors),
+            "errors": len(errors) + len(analyzer_errors),
         }
-        return graph
+        return graph, analyzer_errors

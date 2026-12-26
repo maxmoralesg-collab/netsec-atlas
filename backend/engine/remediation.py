@@ -68,20 +68,20 @@ REMEDIATIONS: dict[str, dict[str, str]] = {
         "_default": "Eliminar SNMP v1/v2c con community debil y migrar a SNMPv3.",
     },
     "cli.management_exposed_on_wan": {
-        "mikrotik": "Restringir la administracion a la LAN: /ip service set winbox address=10.0.0.0/8 y /ip service set api address=10.0.0.0/8, y quitar la regla input accept en la interfaz WAN.",
-        "_default": "Restringir los puertos de administracion a la red de gestion y cerrar el acceso desde la WAN.",
+        "mikrotik": "Restringir la administracion a la LAN: /ip service set winbox address=10.0.0.0/8 y /ip service set api address=10.0.0.0/8, y filtrar la regla input accept en la interfaz expuesta.",
+        "_default": "Restringir los puertos de administracion a la red de gestion y filtrar la regla que los acepta en la interfaz expuesta.",
     },
     "cli.open_dns_resolver": {
         "mikrotik": "Cerrar el resolver abierto: /ip dns set allow-remote-requests=no.",
         "_default": "Deshabilitar la recursion DNS para clientes externos.",
     },
     "fw.any_any_policy": {
-        "fortinet": "Reemplazar la politica any-any por reglas por zones, activar la inspeccion UTM/IPS (set utm-profile ...) y registrar el trafico.",
-        "_default": "Eliminar la regla any-any, segmentar por zonas y activar la inspeccion UTM/IPS.",
+        "fortinet": "Reemplazar la politica any-any por reglas por zones con srcaddr y dstaddr explicitos (set srcaddr <red> y set dstaddr <red>), activar la inspeccion UTM/IPS (set utm-profile ...) y registrar el trafico.",
+        "_default": "Eliminar la regla any-any, restringir origen y destino (srcaddr/dstaddr), segmentar por zonas y activar la inspeccion UTM/IPS.",
     },
     "fw.admin_exposed_on_wan": {
-        "fortinet": "Restringir la administracion: set srcaddr <red-de-gestion> en la politica y quitar los servicios HTTPS/SSH del puerto WAN.",
-        "_default": "Limitar el acceso administrativo a la red de gestion y bloquearlo en la interfaz WAN.",
+        "fortinet": "Restringir la administracion: set srcaddr <red-de-gestion> y set dstintf <interfaz-de-gestion> en la politica, y quitar los servicios HTTPS/SSH del puerto WAN.",
+        "_default": "Limitar el acceso administrativo a la red de gestion (origen y destino permitidos) y bloquearlo en la interfaz WAN.",
     },
     "cve.vulnerable_or_outdated": {
         "_default": "Actualizar el firmware a la version recomendada y validar el proceso en ventana de mantenimiento.",

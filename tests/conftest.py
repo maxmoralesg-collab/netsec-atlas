@@ -10,9 +10,15 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
-_TEST_DB = Path(tempfile.gettempdir()) / "netsec_atlas_test.db"
+# La base de pruebas lleva el PID en el nombre: dos ejecuciones de pytest en
+# paralelo (por ejemplo, varios agentes a la vez) no se pisan el fichero y una
+# no bloquea a la otra con "WinError 32".
+_TEST_DB = Path(tempfile.gettempdir()) / f"netsec_atlas_test_{os.getpid()}.db"
 if _TEST_DB.exists():
-    _TEST_DB.unlink()
+    try:
+        _TEST_DB.unlink()
+    except OSError:
+        pass
 os.environ["NETSEC_DB_PATH"] = str(_TEST_DB)
 os.environ["NETSEC_MODE"] = "mock_lab"
 os.environ["NETSEC_SCAN_TTL_MIN"] = "0"
@@ -67,4 +73,7 @@ def client(app):
 def cleanup_db():
     yield
     if _TEST_DB.exists():
-        _TEST_DB.unlink()
+        try:
+            _TEST_DB.unlink()
+        except OSError:
+            pass

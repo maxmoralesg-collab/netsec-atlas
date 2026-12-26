@@ -132,6 +132,19 @@ def get_state() -> AppState:
     return _state
 
 
+def auth_method(request: Request) -> str:
+    """Como se autentico la peticion: sesion, token o ninguna."""
+    state = get_state()
+    cookie = request.cookies.get(SESSION_COOKIE, "")
+    if state.sessions.valid(cookie):
+        return "session"
+    esperado = getattr(state.settings, "api_token", "")
+    aportado = request.headers.get("x-netsec-token", "")
+    if esperado and aportado and hmac.compare_digest(aportado, esperado):
+        return "token"
+    return "none"
+
+
 def require_write_access(request: Request) -> None:
     """Exige credencial para las rutas que modifican estado.
 

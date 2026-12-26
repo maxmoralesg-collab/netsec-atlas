@@ -5,11 +5,12 @@ from __future__ import annotations
 import asyncio
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
+from ..core.events import emit_session
 from ..core.logging import get_logger
-from .deps import get_state, require_write_access
+from .deps import auth_method, get_state, require_write_access
 
 LOGGER = get_logger(__name__)
 router = APIRouter(prefix="/api", tags=["escaneo"])
@@ -31,7 +32,7 @@ class ScanRequest(BaseModel):
 
 
 @router.post("/scan", dependencies=[Depends(require_write_access)])
-async def post_scan(payload: ScanRequest) -> dict:
+async def post_scan(payload: ScanRequest, request: Request) -> dict:
     """Lanza el descubrimiento y persiste el snapshot resultante."""
     if payload.mode not in {"mock_lab", "inventory"}:
         raise HTTPException(
@@ -42,6 +43,14 @@ async def post_scan(payload: ScanRequest) -> dict:
         raise HTTPException(
             status_code=409, detail="Ya hay un escaneo en ejecucion. Espera a que termine."
         )
+
+    emit_session(
+        "scan.requested",
+        mode=payload.mode,
+        force=payload.force,
+        auth=auth_method(request),
+        client=request.client.host if request.client else "",
+    )
 
     async with state.scan_lock:
         if not payload.force and state.last_scan_at and state.graph is not None:
@@ -74,6 +83,16 @@ async def post_scan(payload: ScanRequest) -> dict:
         state.last_scan_at = datetime.now(timezone.utc)
         state.last_scan_status = result.status
         state.last_scan_errors = result.errors
+        emit_session(
+            "scan.completed",
+            mode=payload.mode,
+            status=result.status,
+            snapshot_id=result.snapshot_id,
+            nodes=len(result.graph.nodes),
+            findings=len(result.graph.findings),
+            critical=result.graph.stats.get("critical", 0),
+            errors=len(result.errors),
+        )
         return {
             "status": result.status,
             "snapshot_id": result.snapshot_id,

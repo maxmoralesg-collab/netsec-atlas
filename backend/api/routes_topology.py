@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
+from ..core.events import event_counters
 from ..models.schemas import TopologyGraph
 from .deps import get_state
 
@@ -36,9 +37,11 @@ def health() -> dict:
         "errors": state.last_scan_errors,
         "auth": {
             "mode": "session+token" if token_configurado else "session",
+            # La clave del contrato publico es en ingles: el frontend la lee.
             "token_configured": token_configurado,
             "write_access": "session de navegador o token X-NetSec-Token",
         },
+        "events": event_counters(),
     }
 
 

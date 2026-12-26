@@ -16,7 +16,7 @@ from ..models.schemas import (
     InterfaceMode,
     Neighbor,
 )
-from .base import BaseDeviceDriver
+from .base import WEAK_SNMP_COMMUNITIES, BaseDeviceDriver
 
 
 class FortinetDriver(BaseDeviceDriver):
@@ -24,6 +24,8 @@ class FortinetDriver(BaseDeviceDriver):
     family = "fortinet_fortios"
     os_name = "FortiOS"
     supported_methods = ("restapi", "ssh")
+    # El firewall siempre publica politicas: si el fixture falta, es un error.
+    optional_mock_keys: tuple[str, ...] = ()
     cli_commands = (
         "get system status",
         "show full-configuration",
@@ -140,6 +142,37 @@ class FortinetDriver(BaseDeviceDriver):
         flush()
         return neighbors
 
+    def detect_snmp_community(self, config: str) -> tuple[bool, bool]:
+        """Veredicto sobre la community SNMP de FortiOS.
+
+        Ademas de las formas genericas, FortiOS declara la community en un
+        bloque propio: "config system snmp community / edit 1 / set community".
+        """
+        presente, debil = super().detect_snmp_community(config)
+        if presente:
+            return presente, debil
+        section = ""
+        for raw in (config or "").splitlines():
+            line = raw.strip()
+            if line.startswith("config "):
+                section = line
+                continue
+            if line == "end":
+                section = ""
+                continue
+            if section != "config system snmp community":
+                continue
+            match = re.match(r"(?i)set\s+(?:name|community)\s+(.+)$", line)
+            if not match:
+                continue
+            value = match.group(1).strip().strip('"').strip("'")
+            if not value:
+                continue
+            presente = True
+            if value.lower() in WEAK_SNMP_COMMUNITIES:
+                debil = True
+        return presente, debil
+
     def parse_firewall_policies(self, output: str) -> list[FirewallPolicy]:
         text = (output or "").strip()
         if not text:
@@ -162,12 +195,18 @@ class FortinetDriver(BaseDeviceDriver):
             service_names = [str(services)]
         src = item.get("srcintf", [])
         dst = item.get("dstintf", [])
+        srcaddr = item.get("srcaddr", [])
+        dstaddr = item.get("dstaddr", [])
         return FirewallPolicy(
             device_id="",
             policy_id=str(item.get("policyid", "")),
             name=item.get("name", ""),
             src=_join(src),
             dst=_join(dst),
+            srcaddr=_join_values(srcaddr),
+            dstaddr=_join_values(dstaddr),
+            srcintf=_join_values(src),
+            dstintf=_join_values(dst),
             action=item.get("action", "accept"),
             service=" ".join(n for n in service_names if n) or "ALL",
             schedule=item.get("schedule", "always"),
@@ -203,6 +242,10 @@ class FortinetDriver(BaseDeviceDriver):
             name=flat.get("name", ""),
             src=flat.get("srcintf", "any"),
             dst=flat.get("dstintf", "any"),
+            srcaddr=flat.get("srcaddr", ""),
+            dstaddr=flat.get("dstaddr", ""),
+            srcintf=flat.get("srcintf", ""),
+            dstintf=flat.get("dstintf", ""),
             action=flat.get("action", "accept"),
             service=flat.get("service", "ALL"),
             schedule=flat.get("schedule", "always"),
@@ -217,6 +260,13 @@ def _join(values) -> str:
     if isinstance(values, str):
         return values
     return " ".join(str(v) for v in values) if values else "any"
+
+
+def _join_values(values) -> str:
+    """Une una lista de valores de la politica; cadena vacia si no hay ninguno."""
+    if isinstance(values, str):
+        return values
+    return " ".join(str(v) for v in values if v)
 
 
 def _prefix_from_mask(mask: str) -> int | None:

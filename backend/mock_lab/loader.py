@@ -37,8 +37,13 @@ def injected_faults() -> list[dict]:
 
 
 @lru_cache(maxsize=128)
-def get_output(device_id: str, key: str) -> str:
-    """Devuelve el contenido de un fixture. Busca .txt y luego .json."""
+def get_output(device_id: str, key: str, required: bool = True) -> str:
+    """Devuelve el contenido de un fixture. Busca .txt y luego .json.
+
+    Un fixture ausente no se devuelve en silencio: si el dato es obligatorio
+    lanza FileNotFoundError nombrando el fixture que falta, para que el equipo
+    no aparezca como "ok" con cero interfaces.
+    """
     base = FIXTURES_DIR / device_id
     text_path = base / f"{key}.txt"
     if text_path.exists():
@@ -46,6 +51,8 @@ def get_output(device_id: str, key: str) -> str:
     json_path = base / f"{key}.json"
     if json_path.exists():
         return json_path.read_text(encoding="utf-8")
+    if required:
+        raise FileNotFoundError(f"Fixture no encontrado: {device_id}/{key}.txt")
     return ""
 
 

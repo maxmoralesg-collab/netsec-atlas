@@ -3,8 +3,10 @@
 Uso:
     python scripts/seed_cve_db.py [--out data/cve_seed.json]
 
-Regla dura: una entrada solo se escribe si se pudo verificar contra NVD y se le asociados
+Regla dura: una entrada solo se escribe si se pudo verificar contra NVD y se le asocia
 un rango de versiones concreto para el producto. Sin ranges la entrada se descarta.
+Cada entrada guarda el CPE con el que se verifico (\"cpe_prefixes\") para que el
+verificador pueda revalidarla sin adivinar el nombre del producto.
 """
 
 from __future__ import annotations
@@ -25,29 +27,37 @@ KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulner
 # Espera minima entre peticiones para respetar el limite anonimo de NVD (5 req / 30 s).
 REQUEST_DELAY = 7.0
 
+# Cada objetivo lleva los prefijos CPE reales con los que NVD publica el producto.
+# "product" es la clave interna de la plataforma (la que usa backend/engine/cve_checker.py).
 TARGETS = [
     {"cve_id": "CVE-2024-21762", "vendor": "fortinet", "product": "fortios",
-     "cpe_prefix": "cpe:2.3:o:fortinet:fortios"},
-    {"cve_id": "CVE-2024-47575", "vendor": "fortinet", "product": "fortios",
-     "cpe_prefix": "cpe:2.3:o:fortinet:fortios"},
+     "cpe_prefixes": ["cpe:2.3:o:fortinet:fortios"]},
+    {"cve_id": "CVE-2024-47575", "vendor": "fortinet", "product": "fortimanager",
+     "cpe_prefixes": ["cpe:2.3:a:fortinet:fortimanager"]},
     {"cve_id": "CVE-2023-41570", "vendor": "mikrotik", "product": "routeros",
-     "cpe_prefix": "cpe:2.3:o:mikrotik:routeros"},
+     "cpe_prefixes": ["cpe:2.3:o:mikrotik:routeros"]},
     {"cve_id": "CVE-2026-67278", "vendor": "mikrotik", "product": "routeros",
-     "cpe_prefix": "cpe:2.3:o:mikrotik:routeros"},
+     "cpe_prefixes": ["cpe:2.3:o:mikrotik:routeros"]},
     {"cve_id": "CVE-2023-20198", "vendor": "cisco", "product": "ios-xe",
-     "cpe_prefix": "cpe:2.3:o:cisco:ios_xe"},
+     "cpe_prefixes": ["cpe:2.3:o:cisco:ios_xe"]},
     {"cve_id": "CVE-2022-23679", "vendor": "aruba", "product": "aos-cx",
-     "cpe_prefix": "cpe:2.3:o:arubanetworks:aos-cx"},
+     "cpe_prefixes": ["cpe:2.3:o:arubanetworks:aos-cx"]},
     {"cve_id": "CVE-2022-23680", "vendor": "aruba", "product": "aos-cx",
-     "cpe_prefix": "cpe:2.3:o:arubanetworks:aos-cx"},
+     "cpe_prefixes": ["cpe:2.3:o:arubanetworks:aos-cx"]},
     {"cve_id": "CVE-2022-23681", "vendor": "aruba", "product": "aos-cx",
-     "cpe_prefix": "cpe:2.3:o:arubanetworks:aos-cx"},
+     "cpe_prefixes": ["cpe:2.3:o:arubanetworks:aos-cx"]},
     {"cve_id": "CVE-2022-23682", "vendor": "aruba", "product": "aos-cx",
-     "cpe_prefix": "cpe:2.3:o:arubanetworks:aos-cx"},
+     "cpe_prefixes": ["cpe:2.3:o:arubanetworks:aos-cx"]},
     {"cve_id": "CVE-2022-23684", "vendor": "aruba", "product": "aos-cx",
-     "cpe_prefix": "cpe:2.3:o:arubanetworks:aos-cx"},
+     "cpe_prefixes": ["cpe:2.3:o:arubanetworks:aos-cx"]},
     {"cve_id": "CVE-2021-29143", "vendor": "aruba", "product": "aos-cx",
-     "cpe_prefix": "cpe:2.3:o:arubanetworks:aos-cx"},
+     "cpe_prefixes": ["cpe:2.3:o:arubanetworks:aos-cx_firmware"]},
+    {"cve_id": "CVE-2016-6178", "vendor": "huawei", "product": "vrp",
+     "cpe_prefixes": [
+         "cpe:2.3:o:huawei:ne40e_firmware",
+         "cpe:2.3:o:huawei:cx600_firmware",
+         "cpe:2.3:o:huawei:ne5000e_firmware",
+     ]},
 ]
 
 
@@ -75,15 +85,16 @@ def extract_summary(cve: dict) -> str:
     return ""
 
 
-def extract_ranges(cve: dict, prefix: str) -> list[dict]:
-    """Extrae los rangos de version afectados para un prefijo CPE."""
+def extract_ranges(cve: dict, prefixes: list[str]) -> list[dict]:
+    """Extrae los rangos de version afectados para los prefijos CPE dados."""
     ranges: list[dict] = []
     seen: set[str] = set()
+    wanted = set(prefixes)
     for configuration in cve.get("configurations", []) or []:
         for node in configuration.get("nodes", []) or []:
             for cpe_match in node.get("cpeMatch", []) or []:
                 criteria = cpe_match.get("criteria", "")
-                if cpe_prefix(criteria) != prefix:
+                if cpe_prefix(criteria) not in wanted:
                     continue
                 if not cpe_match.get("vulnerable", True):
                     continue
@@ -144,6 +155,7 @@ def main() -> int:
     if api_key:
         headers["apiKey"] = api_key
 
+    ahora = datetime.now(timezone.utc).isoformat(timespec="seconds")
     entries: list[dict] = []
     with httpx.Client(timeout=45, headers=headers, follow_redirects=True) as client:
         kev_ids = fetch_kev(client)
@@ -163,9 +175,12 @@ def main() -> int:
                 print(f"[skip] {target['cve_id']}: sin registro en NVD")
                 continue
             cve = vulnerabilities[0].get("cve", {})
-            ranges = extract_ranges(cve, target["cpe_prefix"])
+            ranges = extract_ranges(cve, target["cpe_prefixes"])
             if not ranges:
-                print(f"[skip] {target['cve_id']}: sin rangos para {target['cpe_prefix']}")
+                print(
+                    f"[skip] {target['cve_id']}: sin rangos para "
+                    f"{', '.join(target['cpe_prefixes'])}"
+                )
                 continue
             cvss = extract_cvss(cve)
             fixed = ""
@@ -181,6 +196,7 @@ def main() -> int:
                     "cve_id": target["cve_id"],
                     "vendor": target["vendor"],
                     "product": target["product"],
+                    "cpe_prefixes": target["cpe_prefixes"],
                     "cvss": cvss,
                     "affected_ranges": ranges,
                     "fixed_version": fixed,
@@ -189,12 +205,13 @@ def main() -> int:
                     "known_exploited": target["cve_id"] in kev_ids,
                     "verified": True,
                     "source": "nvd",
-                    "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                    "fetched_at": ahora,
+                    "reviewed_at": ahora,
                 }
             )
             print(
                 f"[ok] {target['cve_id']} cvss={cvss} kev={target['cve_id'] in kev_ids} "
-                f"ranges={json.dumps(ranges)}"
+                f"ranges={len(ranges)}"
             )
 
     out_path = Path(args.out)

@@ -1,13 +1,21 @@
 """Orquestador de la auditoria NetSec.
 
 Ejecuta los cinco analizadores independientes, asigna identificadores estables a cada
-hallazgo y agrega las alertas de CVE.
+hallazgo, agrega las alertas de CVE y entrega los hallazgos al registro de eventos
+de seguridad.
+
+Cada analizador corre protegido: si uno falla, se registra el fallo, se sigue con
+los demas y la auditoria devuelve el detalle de los analizadores que fallaron para
+que el scanner lo persista en el snapshot.
 """
 
 from __future__ import annotations
 
+import hashlib
 from datetime import datetime, timezone
 
+from ..core.events import emit_error, emit_security_alert
+from ..core.logging import get_logger
 from ..models.schemas import (
     CVEAlert,
     Device,
@@ -25,6 +33,11 @@ from .auditor_context import AuditContext
 from .cve_checker import CveChecker
 from .remediation import remediation_for
 from .topology_builder import resolve_neighbor_edges
+
+LOGGER = get_logger(__name__)
+
+# Severidades que llegan al colector de eventos. Los LOW se quedan en la API.
+ALERT_SEVERITIES = (Severity.CRITICAL, Severity.HIGH, Severity.MEDIUM)
 
 # Regla -> (identificador estable, categoria, severidad por defecto)
 RULES: dict[str, tuple[str, FindingCategory, Severity]] = {
@@ -53,11 +66,31 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def finding_identifier(
+    rule: str,
+    link_id: str | None,
+    devices: list[str],
+    title: str,
+    base: str,
+) -> str:
+    """Identificador estable de un hallazgo: se deriva de su contenido, no de su posicion.
+
+    El hash es el de "regla|enlace|equipos|titulo", de modo que el mismo hallazgo
+    conserva su ID entre escaneos y anadir otro enlace no mueve los IDs de los
+    hallazgos que no han cambiado.
+    """
+    material = f"{rule}|{link_id or ''}|{','.join(sorted(devices))}|{title}"
+    digest = hashlib.sha1(material.encode("utf-8")).hexdigest()[:8]
+    return f"{base}-{digest}"
+
+
 class Auditor:
     """Ejecuta los analizadores y produce hallazgos y alertas de CVE."""
 
     def __init__(self, cve_checker: CveChecker | None = None) -> None:
         self.cve_checker = cve_checker or CveChecker()
+        # Detalle de los analizadores que fallaron en la ultima auditoria.
+        self.last_failures: list[dict] = []
 
     # ------------------------------------------------------------------
     def build_context(self, snapshots: list[DeviceSnapshot]) -> AuditContext:
@@ -84,22 +117,59 @@ class Auditor:
 
     def audit(
         self, ctx: AuditContext, links: list[Link]
-    ) -> tuple[list[Finding], list[CVEAlert]]:
-        """Ejecuta los cinco analizadores sobre el contexto y la topologia."""
+    ) -> tuple[list[Finding], list[CVEAlert], list[dict]]:
+        """Ejecuta los cinco analizadores sobre el contexto y la topologia.
+
+        Devuelve (hallazgos, alertas de CVE, analizadores fallidos). Cada
+        analizador va protegido: un fallo suyo no impide el resto y queda
+        registrado en la tercera posicion para que el scanner lo persista.
+        """
         ctx.links = links
         detections: list[dict] = []
-        detections.extend(incompatibility.analyze(ctx))
-        detections.extend(loops.analyze(ctx))
-        detections.extend(cli_hardening.analyze(ctx))
-        detections.extend(firewall_policy.analyze(ctx))
-        cve_detections, alerts = cve_update.analyze(ctx, self.cve_checker)
-        detections.extend(cve_detections)
-        return self._build_findings(ctx, detections), alerts
+        alerts: list[CVEAlert] = []
+        failures: list[dict] = []
+
+        for nombre, ejecutar in (
+            ("incompatibility", lambda: incompatibility.analyze(ctx)),
+            ("loops", lambda: loops.analyze(ctx)),
+            ("cli_hardening", lambda: cli_hardening.analyze(ctx)),
+            ("firewall_policy", lambda: firewall_policy.analyze(ctx)),
+        ):
+            try:
+                detections.extend(ejecutar() or [])
+            except Exception as exc:  # un analizador roto no tumba la auditoria
+                failures.append(self._registrar_fallo(nombre, exc))
+
+        try:
+            cve_detections, cve_alerts = cve_update.analyze(ctx, self.cve_checker)
+            detections.extend(cve_detections or [])
+            alerts.extend(cve_alerts or [])
+        except Exception as exc:  # pragma: no cover - depende del verificador
+            failures.append(self._registrar_fallo("cve_update", exc))
+
+        findings = self._build_findings(ctx, detections)
+        self._emitir_alertas(findings)
+        self.last_failures = failures
+        return findings, alerts, failures
 
     # ------------------------------------------------------------------
+    def _registrar_fallo(self, nombre: str, exc: Exception) -> dict:
+        """Registra el fallo de un analizador: log, evento de error y detalle."""
+        motivo = str(exc) or exc.__class__.__name__
+        LOGGER.warning("El analizador %s fallo: %s", nombre, motivo)
+        detalle = {"rule": nombre, "error": motivo, "kind": "analyzer"}
+        try:
+            emit_error(
+                f"El analizador {nombre} fallo: {motivo}",
+                action="audit.analyzer_failed",
+                **detalle,
+            )
+        except Exception:  # pragma: no cover - el bus de eventos no debe tumbar nada
+            LOGGER.warning("No se pudo registrar el fallo del analizador %s", nombre)
+        return detalle
+
     def _build_findings(self, ctx: AuditContext, detections: list[dict]) -> list[Finding]:
-        counters: dict[str, int] = {}
-        extras: dict[str, int] = {}
+        usados: dict[str, int] = {}
         findings: list[Finding] = []
         ordered = sorted(
             detections,
@@ -113,16 +183,23 @@ class Auditor:
             rule = item.get("rule", "generic")
             if rule in RULES:
                 base, category, severity = RULES[rule]
-                counters[base] = counters.get(base, 0) + 1
-                finding_id = base if counters[base] == 1 else f"{base}.{counters[base]}"
             else:
-                extras[rule] = extras.get(rule, 0) + 1
-                finding_id = f"X-{extras[rule]:02d}"
+                base = "X"
                 category = FindingCategory.INCOMPATIBILITY
                 severity = Severity.LOW
             if item.get("severity"):
                 severity = Severity(item["severity"])
             devices = item.get("devices", [])
+            title = item.get("title", "")
+            finding_id = finding_identifier(
+                rule, item.get("link_id"), devices, title, base
+            )
+            # Dos hallazgos con el mismo contenido comparten ID: se numeran para
+            # que ninguno se pise al persistir.
+            contador = usados.get(finding_id, 0) + 1
+            usados[finding_id] = contador
+            if contador > 1:
+                finding_id = f"{finding_id}-{contador}"
             vendor = ""
             if devices:
                 device = ctx.devices.get(devices[0])
@@ -132,7 +209,7 @@ class Auditor:
                     id=finding_id,
                     category=category,
                     severity=severity,
-                    title=item.get("title", ""),
+                    title=title,
                     description=item.get("description", ""),
                     devices=devices,
                     link_id=item.get("link_id"),
@@ -143,3 +220,13 @@ class Auditor:
                 )
             )
         return findings
+
+    def _emitir_alertas(self, findings: list[Finding]) -> None:
+        """Entrega al colector los hallazgos de severidad CRITICAL, HIGH y MEDIUM."""
+        for finding in findings:
+            if finding.severity not in ALERT_SEVERITIES:
+                continue
+            try:
+                emit_security_alert(finding)
+            except Exception:  # pragma: no cover - el colector no debe tumbar la auditoria
+                LOGGER.warning("No se pudo entregar la alerta del hallazgo %s", finding.id)

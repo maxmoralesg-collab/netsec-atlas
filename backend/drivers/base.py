@@ -15,6 +15,7 @@ import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 
+from ..core.logging import get_logger
 from ..core.safety import sanitize_secrets
 from ..models.schemas import (
     Device,
@@ -25,6 +26,8 @@ from ..models.schemas import (
     Neighbor,
     Vendor,
 )
+
+LOGGER = get_logger(__name__)
 
 _HOSTNAME_PATTERNS = (
     re.compile(r"(?im)^hostname\s+(\S+)"),
@@ -47,6 +50,56 @@ POLICY_TEXT_FIELDS = (
     "schedule",
 )
 
+# -----------------------------------------------------------------------
+# Community SNMP
+# -----------------------------------------------------------------------
+# El sanitizador enmascara TODO el valor que sigue a una clave sensible, asi que
+# el veredicto sobre la community se calcula ANTES de sanear: al modelo solo
+# llega el booleano, nunca el valor.
+SNMP_COMMUNITY_PATTERNS = (
+    re.compile(r"(?im)^\s*snmp-server\s+community\s+(?P<value>.+)$"),
+    re.compile(r"(?im)^\s*snmp-agent\s+community\s+(?P<value>.+)$"),
+    re.compile(r"(?im)^\s*snmp\s+community\s+(?P<value>.+)$"),
+)
+
+# Palabras de modo de acceso que acompanan a la community y no son el valor.
+SNMP_ACCESS_TOKENS = frozenset(
+    {"ro", "rw", "read", "write", "access", "cipher", "encrypted", "auth", "priv"}
+)
+
+# Valores de community habituales: cualquier auditoria debe marcarlos como debiles.
+WEAK_SNMP_COMMUNITIES = frozenset(
+    {
+        "public",
+        "private",
+        "community",
+        "cisco",
+        "secret",
+        "admin",
+        "manager",
+        "monitor",
+        "default",
+    }
+)
+
+# -----------------------------------------------------------------------
+# Validacion de la salida de version
+# -----------------------------------------------------------------------
+# Si la salida de version no encaja con el patron de su familia, el equipo no
+# puede darse por bueno: queda con status "error" y un error_kind explicito.
+VERSION_PATTERNS: dict[str, str] = {
+    "cisco": r"(?i)\bversion\s+\S",
+    "fortinet": r"(?i)\bversion\s*:",
+    "huawei": r"(?i)\bversion\s+\d",
+    "aruba": r"(?i)\bsoftware\s+version\b",
+    "mikrotik": r"(?im)^\s*version\s*:",
+    "linux": r"(?im)^\s*linux\s+\S",
+    "paloalto": r"(?i)\bversion\b",
+}
+
+# Mensajes de rechazo tipicos de un CLI cuando falta privileges.
+VERSION_ERROR_MARKERS = r"(?i)permission denied|invalid input|authorization failed"
+
 
 @dataclass
 class DeviceSpec:
@@ -66,6 +119,36 @@ class DeviceSpec:
     mode: str = "mock_lab"
     extra: dict = field(default_factory=dict)
 
+
+def scan_snmp_community(config: str) -> tuple[bool, bool]:
+    """Detecta la community SNMP sin copiar su valor.
+
+    Devuelve (presente, debil). El valor literal nunca sale de esta funcion.
+    """
+    presente = False
+    debil = False
+    for pattern in SNMP_COMMUNITY_PATTERNS:
+        for match in pattern.finditer(config or ""):
+            presente = True
+            value = _snmp_community_value(match.group("value"))
+            if value and _is_weak_community(value):
+                debil = True
+    return presente, debil
+
+
+def _snmp_community_value(rest: str) -> str:
+    """Extrae la community de la cola de la linea, saltando el modo de acceso."""
+    tokens = [token.strip().strip('"').strip("'") for token in rest.split()]
+    candidatos = [token for token in tokens if token and token.lower() not in SNMP_ACCESS_TOKENS]
+    return candidatos[0] if candidatos else ""
+
+
+def _is_weak_community(value: str) -> bool:
+    """True si la community es de las tipicas o repite el nombre de la clave."""
+    low = value.lower()
+    if low in WEAK_SNMP_COMMUNITIES:
+        return True
+    return low in {"snmp-server", "snmp-agent", "snmp", "community"}
 
 
 def _sanitize_fields(model, fields: tuple[str, ...]):
@@ -89,6 +172,9 @@ class BaseDeviceDriver(ABC):
     cli_commands: tuple[str, ...] = ()
     api_endpoints: tuple[str, ...] = ()
     netconf_supported: bool = False
+    # Claves del laboratorio que pueden faltar legitimamente: solo los firewalls
+    # publican politicas.
+    optional_mock_keys: tuple[str, ...] = ("policies",)
 
     # ------------------------------------------------------------------
     # Parsers por familia
@@ -117,18 +203,32 @@ class BaseDeviceDriver(ABC):
                 return match.group(1).strip().strip('"')
         return ""
 
+    def validate_version(self, output: str) -> bool:
+        """Indica si la salida de version es legible para esta familia."""
+        text = output or ""
+        if re.search(VERSION_ERROR_MARKERS, text):
+            return False
+        pattern = VERSION_PATTERNS.get(self.vendor)
+        if not pattern:
+            return True
+        return bool(re.search(pattern, text))
+
+    def detect_snmp_community(self, config: str) -> tuple[bool, bool]:
+        """Veredicto sobre la community SNMP: (presente, debil)."""
+        return scan_snmp_community(config)
+
     # ------------------------------------------------------------------
     # Transporte
     # ------------------------------------------------------------------
-    def _mock_output(self, device_id: str, key: str) -> str:
+    def _mock_output(self, device_id: str, key: str, required: bool = True) -> str:
         from ..mock_lab.loader import get_output
 
-        return get_output(device_id, key)
+        return get_output(device_id, key, required=required)
 
     def run_cli(self, spec: DeviceSpec, commands: list[str]) -> dict[str, str]:
         """Ejecuta comandos de solo lectura y devuelve su salida por comando."""
         if spec.mode == "mock_lab":
-            return {cmd: self._mock_output(spec.id, cmd) for cmd in commands}
+            return {cmd: self._mock_output(spec.id, cmd, required=False) for cmd in commands}
 
         from .transports.ssh import SafeSshSession
 
@@ -144,11 +244,18 @@ class BaseDeviceDriver(ABC):
 
     def collect(self, spec: DeviceSpec) -> DeviceSnapshot:
         """Recopila la informacion del equipo y la normaliza."""
+        outputs: dict[str, str] = {}
         if spec.mode == "mock_lab":
-            version_out = self._mock_output(spec.id, "version")
-            config = self._mock_output(spec.id, "config")
-            neighbors_out = self._mock_output(spec.id, "neighbors")
-            policies_out = self._mock_output(spec.id, "policies")
+            try:
+                version_out = self._mock_output(spec.id, "version")
+                config = self._mock_output(spec.id, "config")
+                neighbors_out = self._mock_output(spec.id, "neighbors")
+                policies_out = self._mock_output(
+                    spec.id, "policies", required="policies" not in self.optional_mock_keys
+                )
+            except FileNotFoundError as exc:
+                LOGGER.warning("Fixture ausente en %s: %s", spec.id, exc)
+                return self._error_snapshot(spec, "fixture_missing")
         else:
             outputs = self.run_cli(spec, list(self.cli_commands))
             version_out = outputs.get(self.cli_commands[0], "")
@@ -174,11 +281,19 @@ class BaseDeviceDriver(ABC):
             source_mode=spec.mode,
             raw_config=sanitize_secrets(config),
         )
+        # El veredicto de la community se calcula sobre el texto original: el
+        # sanitizador ya enmascaro el valor y el modelo solo recibe booleanos.
+        device.snmp_community_present, device.snmp_community_weak = self.detect_snmp_community(
+            config
+        )
+        if not self.validate_version(version_out):
+            device.status = "error"
+            device.error_kind = "version_unreadable"
         interfaces = [
             _sanitize_fields(
                 i.model_copy(update={"device_id": device.id}), INTERFACE_TEXT_FIELDS
             )
-            for i in self.parse_interfaces(config)
+            for i in self.parse_interfaces(self._interface_source(outputs, config))
         ]
         neighbors = [
             _sanitize_fields(
@@ -202,6 +317,32 @@ class BaseDeviceDriver(ABC):
     # ------------------------------------------------------------------
     # Utilidades
     # ------------------------------------------------------------------
+    def _new_device(self, spec: DeviceSpec) -> Device:
+        """Equipo con los campos comunes, antes de aplicar el parseo."""
+        known_vendors = {v.value for v in Vendor}
+        known_roles = {r.value for r in DeviceRole}
+        return Device(
+            id=spec.id,
+            hostname=spec.id,
+            vendor=Vendor(spec.vendor) if spec.vendor in known_vendors else Vendor.CISCO,
+            model=spec.model,
+            role=DeviceRole(spec.role) if spec.role in known_roles else DeviceRole.ACCESS_SWITCH,
+            mgmt_ip=spec.mgmt_ip,
+            site=spec.site,
+            source_mode=spec.mode,
+        )
+
+    def _error_snapshot(self, spec: DeviceSpec, error_kind: str) -> DeviceSnapshot:
+        """Snapshot minimo de un equipo que no se pudo recopilar."""
+        device = self._new_device(spec)
+        device.status = "error"
+        device.error_kind = error_kind
+        return DeviceSnapshot(device=device)
+
+    def _interface_source(self, outputs: dict[str, str], config: str) -> str:
+        """Texto del que se extraen las interfaces. Por defecto, la configuracion."""
+        return config
+
     def _config_command(self) -> str:
         for cmd in self.cli_commands:
             if "config" in cmd:

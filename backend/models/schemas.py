@@ -85,6 +85,10 @@ class Device(BaseModel):
     status: str = "ok"
     error_kind: str | None = None
     raw_config: str = ""
+    # El valor de la community SNMP se juzga ANTES de sanear la configuracion:
+    # aqui solo queda el veredicto (booleano), nunca el secreto.
+    snmp_community_present: bool = False
+    snmp_community_weak: bool = False
     discovered_at: str = ""
 
 
@@ -108,6 +112,7 @@ class Interface(BaseModel):
     # Atributos extendidos requeridos por los analizadores (STP, OSPF).
     stp_mode: str = ""
     stp_priority: int | None = None
+    stp_port_state: str = ""
     lldp_enabled: bool = True
     ospf_area: str = ""
     ospf_hello: int | None = None
@@ -150,6 +155,10 @@ class FirewallPolicy(BaseModel):
     name: str = ""
     src: str = "any"
     dst: str = "any"
+    srcaddr: str = ""
+    dstaddr: str = ""
+    srcintf: str = ""
+    dstintf: str = ""
     action: str = "accept"
     service: str = "ALL"
     schedule: str = "always"
