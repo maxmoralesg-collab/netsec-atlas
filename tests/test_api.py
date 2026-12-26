@@ -233,3 +233,115 @@ def test_el_entrypoint_expone_la_aplicacion():
     from backend.api.main import app as api_app
 
     assert entrypoint.app is api_app
+
+
+# ---------------------------------------------------------------------------
+# Fase 9: superficie de ataque
+# ---------------------------------------------------------------------------
+
+
+def test_post_sin_credencial_es_401(app):
+    """Sin sesion de navegador ni token no se puede lanzar un escaneo."""
+    from fastapi.testclient import TestClient
+
+    with TestClient(app) as anonimo:
+        response = anonimo.post("/api/scan", json={"mode": "mock_lab", "force": True})
+        assert response.status_code == 401
+        assert "token" in response.json()["detail"].lower()
+
+
+def test_post_con_token_de_api_es_aceptado(app):
+    """El token de API habilita el acceso desde scripts."""
+    from fastapi.testclient import TestClient
+
+    with TestClient(app) as cliente:
+        response = cliente.post(
+            "/api/scan",
+            json={"mode": "mock_lab", "force": True},
+            headers={"X-NetSec-Token": "token-de-prueba"},
+        )
+        assert response.status_code == 200
+
+
+def test_post_con_token_incorrecto_es_401(app):
+    from fastapi.testclient import TestClient
+
+    with TestClient(app) as cliente:
+        response = cliente.post(
+            "/api/scan",
+            json={"mode": "mock_lab", "force": True},
+            headers={"X-NetSec-Token": "token-incorrecto"},
+        )
+        assert response.status_code == 401
+
+
+def test_el_inventario_del_cuerpo_se_rechaza(client):
+    """El inventario solo puede venir del servidor, nunca del cuerpo."""
+    response = client.post(
+        "/api/scan",
+        json={"mode": "inventory", "inventory": "C:/atacante/inventario.yaml"},
+    )
+    assert response.status_code == 422
+
+
+def test_post_con_sec_fetch_site_cross_site_es_403(client):
+    response = client.post(
+        "/api/scan",
+        json={"mode": "mock_lab", "force": True},
+        headers={"Sec-Fetch-Site": "cross-site"},
+    )
+    assert response.status_code == 403
+
+
+def test_post_con_sec_fetch_site_same_site_es_403(client):
+    """Otro puerto del mismo sitio tambien queda fuera."""
+    response = client.post(
+        "/api/scan",
+        json={"mode": "mock_lab", "force": True},
+        headers={"Sec-Fetch-Site": "same-site"},
+    )
+    assert response.status_code == 403
+
+
+def test_host_no_permitido_es_400(app):
+    """El Host lo elige el cliente: se acota a los nombres locales."""
+    from fastapi.testclient import TestClient
+
+    with TestClient(app) as cliente:
+        response = cliente.get("/api/health", headers={"Host": "atacante.example"})
+        assert response.status_code == 400
+
+
+def test_el_health_informa_del_modo_de_autenticacion(client):
+    body = client.get("/api/health").json()
+    assert body["auth"]["token_configured"] is True
+    assert body["auth"]["mode"] == "session+token"
+
+
+def test_la_sesion_del_navegador_habilita_los_post(client):
+    """El flujo normal del navegador usa la cookie de sesion."""
+    assert "netsec_session" in client.cookies
+    response = client.post("/api/scan", json={"mode": "mock_lab", "force": True})
+    assert response.status_code == 200
+
+
+def test_copiloto_con_equipo_inexistente_404(client):
+    response = client.post(
+        "/api/copilot/analyze",
+        json={"question": "que pasa con ese equipo?", "device_id": "NO-EXISTE"},
+    )
+    assert response.status_code == 404
+
+
+def test_copiloto_con_hallazgo_inexistente_404(client):
+    response = client.post(
+        "/api/copilot/analyze",
+        json={"question": "que pasa con ese hallazgo?", "finding_id": "NO-EXISTE"},
+    )
+    assert response.status_code == 404
+
+
+def test_copiloto_pregunta_larga_422(client):
+    """La pregunta se acota para que no se envien payloads enormes al LLM."""
+    response = client.post("/api/copilot/analyze", json={"question": "x" * 900})
+    assert response.status_code == 422

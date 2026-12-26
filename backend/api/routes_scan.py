@@ -5,25 +5,32 @@ from __future__ import annotations
 import asyncio
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
 
 from ..core.logging import get_logger
-from .deps import get_state
+from .deps import get_state, require_write_access
 
 LOGGER = get_logger(__name__)
 router = APIRouter(prefix="/api", tags=["escaneo"])
 
 
 class ScanRequest(BaseModel):
-    """Parametros del escaneo."""
+    """Parametros del escaneo.
+
+    El inventario no se acepta desde el cuerpo: solo se usa el configurado en
+    el servidor (NETSEC_INVENTORY). Aceptarlo permitia leer cualquier fichero
+    del disco y conectar con hosts ajenos usando las credenciales del
+    operador, por eso los campos extra se rechazan.
+    """
+
+    model_config = ConfigDict(extra="forbid")
 
     mode: str = Field(default="mock_lab", description="mock_lab o inventory")
     force: bool = Field(default=False, description="Ignorar la ventana de cache")
-    inventory: str | None = Field(default=None, description="Ruta del inventario real")
 
 
-@router.post("/scan")
+@router.post("/scan", dependencies=[Depends(require_write_access)])
 async def post_scan(payload: ScanRequest) -> dict:
     """Lanza el descubrimiento y persiste el snapshot resultante."""
     if payload.mode not in {"mock_lab", "inventory"}:
@@ -50,11 +57,13 @@ async def post_scan(payload: ScanRequest) -> dict:
                     "stats": state.graph.stats,
                 }
         try:
-            result = await asyncio.to_thread(
-                state.scanner.scan, payload.mode, payload.inventory
-            )
-        except FileNotFoundError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+            result = await asyncio.to_thread(state.scanner.scan, payload.mode)
+        except FileNotFoundError:
+            raise HTTPException(
+                status_code=400, detail="El inventario configurado no existe o no es legible."
+            ) from None
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
         except Exception as exc:  # pragma: no cover - defensivo
             LOGGER.error("Fallo del escaneo: %s", exc)
             raise HTTPException(status_code=500, detail="Fallo interno del escaneo") from exc

@@ -21,11 +21,13 @@ class LlmClient:
         base_url: str,
         model: str,
         timeout: int = 30,
+        max_tokens: int = 800,
     ) -> None:
         self.api_key = api_key
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.timeout = timeout
+        self.max_tokens = max_tokens
 
     def chat(self, system_prompt: str, user_prompt: str) -> str:
         """Envia el prompt y devuelve la respuesta del modelo."""
@@ -37,6 +39,7 @@ class LlmClient:
                 {"role": "user", "content": user_prompt},
             ],
             "temperature": 0.2,
+            "max_tokens": self.max_tokens,
         }
         headers = {
             "Content-Type": "application/json",

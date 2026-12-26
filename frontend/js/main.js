@@ -22,6 +22,7 @@ const state = {
 
 const diagnostics = document.getElementById("diagnostics");
 const statusPill = document.getElementById("topbar-status");
+const authBadge = document.getElementById("auth-badge");
 const workspace = document.getElementById("workspace");
 const searchInput = document.getElementById("search-input");
 
@@ -74,6 +75,7 @@ function updateDiagnostics() {
   diagnostics.dataset.leftState = panels.state.leftCollapsed ? "collapsed" : "expanded";
   diagnostics.dataset.rightState = panels.state.rightMode;
   diagnostics.dataset.mapState = panels.state.mapFullscreen ? "full" : "normal";
+  diagnostics.dataset.auth = authBadge.textContent;
 }
 
 function setRightMode(mode) {
@@ -246,8 +248,20 @@ async function loadGraph() {
   );
 }
 
+async function showAuthMode() {
+  try {
+    const health = await getJson("/api/health");
+    const auth = health.auth || {};
+    authBadge.textContent = auth.token_configured ? "sesion + token" : "sesion local";
+    authBadge.className = "status-pill " + (auth.token_configured ? "status-ok" : "");
+  } catch (error) {
+    authBadge.textContent = "sin verificar";
+  }
+}
+
 async function bootstrap() {
   buildLegend(document.getElementById("map-legend"));
+  await showAuthMode();
   try {
     await loadGraph();
   } catch (error) {

@@ -47,7 +47,9 @@ class SafeHttpClient:
         if params:
             query = "&".join(f"{k}={v}" for k, v in params.items())
             url = f"{url}{'&' if '?' in url else '?'}{query}"
-        check_http("GET", url)
+        # El base_url se pasa para que el host del URL final no pueda
+        # salirse del equipo (SSRF) aunque el verbo sea GET.
+        check_http("GET", url, self.base_url)
 
         last_error: Exception | None = None
         for attempt in range(self.max_retries + 1):

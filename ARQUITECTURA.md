@@ -135,6 +135,14 @@ stats (nodes, links, findings, critical).
 Errores: 400 parametro invalido, 404 recurso inexistente, 422 body invalido, 500 generico
 sin trazas (el correlation id se registra en el servidor).
 
+Control de acceso: las rutas POST (/api/scan y /api/copilot/analyze) exigen la cookie
+de sesion del navegador (HttpOnly, SameSite=Strict) o el token de API en la cabecera
+X-NetSec-Token. Las peticiones que modifican estado llegan con un Origin que se compara
+con los del propio servidor (tomados del scope de la conexion, no de la cabecera Host)
+y con Sec-Fetch-Site: same-origin. El Host queda acotado a los nombres locales. El
+inventario se toma siempre del servidor (NETSEC_INVENTORY), dentro de
+NETSEC_INVENTORY_DIR, y sus hosts deben caer en NETSEC_ALLOWED_SUBNETS.
+
 Cabeceras de seguridad: CSP restrictiva (default-src self, script-src self, style-src self,
 img-src self data:, connect-src self, frame-ancestors none, base-uri none),
 X-Content-Type-Options nosniff, X-Frame-Options DENY, Referrer-Policy no-referrer,

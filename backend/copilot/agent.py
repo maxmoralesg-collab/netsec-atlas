@@ -11,9 +11,12 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 from ..core.config import get_settings
+from ..core.logging import get_logger
 from ..models.schemas import Finding, TopologyGraph
 from .llm import LlmClient, LlmError
 from .prompts import CONTEXT_TEMPLATE, SYSTEM_PROMPT
+
+LOGGER = get_logger(__name__)
 
 
 @dataclass
@@ -73,11 +76,12 @@ class Copilot:
                     commands=self._commands(relevant),
                     degraded=False,
                 )
-            except LlmError:
-                fallback = self._deterministic(question, relevant)
+            except LlmError as exc:
+                LOGGER.warning("El copiloto LLM fallo y degrada a modo determinista: %s", exc)
+                fallback = self._deterministic(question, relevant, device_label)
                 fallback.degraded = True
                 return fallback
-        return self._deterministic(question, relevant)
+        return self._deterministic(question, relevant, device_label)
 
     # ------------------------------------------------------------------
     def _select(
@@ -86,15 +90,18 @@ class Copilot:
         if finding_id:
             return [f for f in findings if f.id == finding_id]
         if device_id:
-            selected = [f for f in findings if device_id in f.devices]
-            return selected or list(findings)
+            # Un equipo sin hallazgos no arrastra los hallazgos de los demas.
+            return [f for f in findings if device_id in f.devices]
         return list(findings)
 
-    def _deterministic(self, question: str, findings: list[Finding]) -> CopilotAnswer:
+    def _deterministic(
+        self, question: str, findings: list[Finding], device_label: str = ""
+    ) -> CopilotAnswer:
         if not findings:
+            alcance = f" del equipo {device_label}" if device_label else ""
             return CopilotAnswer(
                 answer=(
-                    "No hay hallazgos vigentes para la consulta. La red no reporta "
+                    f"No hay hallazgos vigentes{alcance}. La red no reporta "
                     "incompatibilidades, bucles, brechas de hardening ni CVEs conocidos "
                     f"en este momento. Pregunta de referencia: {question}"
                 ),

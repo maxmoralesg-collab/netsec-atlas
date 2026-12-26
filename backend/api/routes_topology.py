@@ -24,6 +24,7 @@ def health() -> dict:
     critical = (
         len([f for f in graph.findings if f.severity.value == "CRITICAL"]) if graph else 0
     )
+    token_configurado = bool(getattr(state.settings, "api_token", ""))
     return {
         "status": "ok",
         "mode": state.settings.mode,
@@ -33,6 +34,11 @@ def health() -> dict:
         "counts": counts,
         "critical": critical,
         "errors": state.last_scan_errors,
+        "auth": {
+            "mode": "session+token" if token_configurado else "session",
+            "token_configured": token_configurado,
+            "write_access": "session de navegador o token X-NetSec-Token",
+        },
     }
 
 

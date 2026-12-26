@@ -209,3 +209,211 @@ def test_sanitizador_conserva_la_estructura():
 
 def test_texto_vacio_no_falla():
     assert sanitize_secrets("") == ""
+
+
+# ---------------------------------------------------------------------------
+# Regresiones: fugas de secretos que el sanitizador anterior dejaba visibles
+# ---------------------------------------------------------------------------
+
+FUGAS = [
+    ("enable secret level 15 5 $1$xyz$ABCDEF", "$1$xyz$ABCDEF"),
+    ("snmp-agent community read cipher AAAABBBB", "AAAABBBB"),
+    ("key 7 0123456789", "0123456789"),
+    ("radius server key 7 0822455D0A16", "0822455D0A16"),
+]
+
+
+@pytest.mark.parametrize("line,secret", FUGAS)
+def test_fugas_de_secreto_enmascaradas(line, secret):
+    result = sanitize_secrets(line)
+    assert secret not in result, f"El secreto {secret} sobrevive al sanitizador"
+    assert REDACTED in result
+
+
+@pytest.mark.parametrize("line,secret", FUGAS)
+def test_fugas_de_secreto_tampoco_en_la_misma_linea(line, secret):
+    """El valor enmascarado no puede reaparecer en ningun punto de la linea."""
+    result = sanitize_secrets(line)
+    assert secret not in result
+    assert result.count(REDACTED) == 1
+
+
+def test_el_nombre_de_la_clave_sigue_visible():
+    result = sanitize_secrets("enable secret level 15 5 $1$xyz$ABCDEF")
+    assert "enable secret" in result
+    assert "$1$xyz$ABCDEF" not in result
+
+
+def test_sanitize_mapping_enmascara_por_nombre_de_clave():
+    from backend.core.safety import sanitize_mapping
+
+    data = {
+        "api_key": "AKIA1234567890",
+        "radius-key": "0822455D0A16",
+        "wpa2_pre_shared_key": "MiClaveSecreta",
+        "hostname": "ACC-CISCO-02",
+        "note": "password=SuperSecreto1",
+        "nested": {"privkey": "-----BEGIN PRIVATE KEY-----"},
+    }
+    result = sanitize_mapping(data)
+    assert result["api_key"] == REDACTED
+    assert result["radius-key"] == REDACTED
+    assert result["wpa2_pre_shared_key"] == REDACTED
+    assert result["hostname"] == "ACC-CISCO-02"
+    assert "SuperSecreto1" not in result["note"]
+    assert result["nested"]["privkey"] == REDACTED
+
+
+# ---------------------------------------------------------------------------
+# Familia linux: lecturas permitidas y escrituras bloqueadas
+# ---------------------------------------------------------------------------
+
+LINUX_READ_COMMANDS = [
+    "uname -a",
+    "ip addr",
+    "ip addr show",
+    "ip link show",
+    "ip route show",
+    "ip -brief",
+    "ip -brief address",
+    "lldpcli show neighbors",
+    "ss -tulpn",
+]
+
+
+@pytest.mark.parametrize("command", LINUX_READ_COMMANDS)
+def test_linux_lecturas_permitidas(command):
+    assert check_cli("linux", command)
+
+
+LINUX_WRITE_COMMANDS = [
+    "ip route add 10.0.0.0/8 via 192.0.2.1",
+    "ip route del 10.0.0.0/8",
+    "ip addr add 10.0.0.1/24 dev eth0",
+    "ip addr del 10.0.0.1/24",
+    "ip link set eth0 up",
+    "ip link del eth0",
+    "lldpcli set chassis-name hack",
+    "ip fw add",
+    "ip dhcp-server add",
+    "ip service ssh",
+    "ethtool -s eth0 speed 1000",
+    "sysctl -w net.ipv4.ip_forward=1",
+]
+
+
+@pytest.mark.parametrize("command", LINUX_WRITE_COMMANDS)
+def test_linux_escrituras_bloqueadas(command):
+    with pytest.raises(SafetyError):
+        check_cli("linux", command)
+
+
+def test_linux_no_permite_comandos_fuera_de_la_familia():
+    with pytest.raises(SafetyError):
+        check_cli("linux", "curl http://example.com")
+
+
+# ---------------------------------------------------------------------------
+# check_http: exencion de valores seguros y host
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://192.0.2.1/api/v2/cmdb/firewall/policy?file=get",
+        "https://192.0.2.1/api/v2/cmdb/firewall/policy?password=list",
+        "https://192.0.2.1/api/v2/cmdb/firewall/policy?key=read",
+        "https://192.0.2.1/api/v2/cmdb/firewall/policy?set=show",
+        "https://192.0.2.1/api/v2/cmdb/firewall/policy?command=get",
+    ],
+)
+def test_parametros_bloqueados_aunque_el_valor_sea_seguro(url):
+    with pytest.raises(SafetyError):
+        check_http("GET", url)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://192.0.2.1/api/?type=config&action=get",
+        "https://192.0.2.1/api/?cmd=show",
+    ],
+)
+def test_solo_action_y_cmd_admiten_valores_seguros(url):
+    assert check_http("GET", url)
+
+
+def test_host_distinto_del_base_url_rechazado():
+    with pytest.raises(SafetyError):
+        check_http("GET", "http://evil.example/x", base_url="https://192.0.2.1/api")
+
+
+def test_host_del_base_url_permitido():
+    assert check_http("GET", "https://192.0.2.1/api/v2/status", base_url="https://192.0.2.1/api")
+
+
+def test_esquema_distinto_del_base_url_rechazado():
+    with pytest.raises(SafetyError):
+        check_http("GET", "http://192.0.2.1/api", base_url="https://192.0.2.1/api")
+
+
+# ---------------------------------------------------------------------------
+# El driver entrega la configuracion ya saneada
+# ---------------------------------------------------------------------------
+
+def _driver_snapshot(driver):
+    from backend.drivers.base import DeviceSpec
+
+    return driver.collect(
+        DeviceSpec(id="SRV-APP-LNX01", vendor="linux", role="server", mode="mock_lab")
+    )
+
+
+def test_las_interfaces_del_driver_salen_sanitizadas(monkeypatch):
+    from backend.drivers.registry import get_driver
+    from backend.models.schemas import Interface
+
+    driver = get_driver("linux")
+
+    def fake_interfaces(config):
+        return [
+            Interface(
+                device_id="",
+                name="eth0",
+                description="UPLINK password=SuperSecreto1 key 7 0123456789",
+            )
+        ]
+
+    monkeypatch.setattr(driver, "parse_interfaces", fake_interfaces)
+    snapshot = _driver_snapshot(driver)
+    description = snapshot.interfaces[0].description
+    assert "SuperSecreto1" not in description
+    assert "0123456789" not in description
+    assert REDACTED in description
+    assert "UPLINK" in description
+
+
+def test_las_politicas_de_firewall_del_driver_salen_sanitizadas(monkeypatch):
+    from backend.drivers.registry import get_driver
+    from backend.models.schemas import FirewallPolicy
+
+    driver = get_driver("linux")
+
+    def fake_policies(output):
+        return [
+            FirewallPolicy(
+                device_id="",
+                policy_id="1",
+                name="radius server key 7 0822455D0A16",
+                src="any",
+                dst="any",
+            )
+        ]
+
+    monkeypatch.setattr(driver, "parse_firewall_policies", fake_policies)
+    snapshot = _driver_snapshot(driver)
+    policy = snapshot.firewall_policies[0]
+    assert "0822455D0A16" not in policy.name
+    assert REDACTED in policy.name
+    assert policy.src == "any"
+    assert policy.policy_id == "1"

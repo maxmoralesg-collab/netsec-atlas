@@ -14,11 +14,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from urllib.parse import urlsplit
 
 from ..core.config import get_settings
 from ..core.logging import configure_logging, get_logger
-from .deps import get_state
+from .deps import SESSION_COOKIE, get_state
 from .routes_alerts import router as alerts_router
 from .routes_copilot import router as copilot_router
 from .routes_devices import router as devices_router
@@ -62,25 +63,52 @@ def apply_security_headers(response):
     return response
 
 
+def allowed_origins(request: Request) -> set[tuple[str, int]]:
+    """Origenes admitidos: los del propio servidor, no los que dice el cliente.
+
+    El host y el puerto salen del scope de la conexion (la direccion a la que
+    esta enlazado el servidor), nunca de la cabecera Host, que elige el
+    cliente. Asi un ataque de DNS rebinding no puede colarse.
+    """
+    server = request.scope.get("server") or ("127.0.0.1", 0)
+    host, port = str(server[0]), int(server[1])
+    hosts = {host}
+    if host in {"0.0.0.0", "::", ""}:
+        hosts |= {"127.0.0.1", "localhost"}
+    if host in {"127.0.0.1", "localhost"}:
+        hosts.add("localhost")
+    return {(nombre.lower(), port) for nombre in hosts}
+
+
 def origin_is_allowed(request: Request) -> bool:
     """Valida el header Origin en las peticiones que modifican estado.
 
     Sin header Origin se acepta la peticion: llega desde un cliente no navegador
-    (PowerShell, curl, scripts) y no puede ser un ataque CSRF desde el navegador.
-    Con header, solo se admite el mismo origen que sirve la API.
+    (PowerShell, curl, scripts), que tiene que aportar el token de API. Con
+    header, solo se admite un origen que sirva el propio servidor.
     """
     origin = request.headers.get("origin")
     if not origin:
         return True
     if origin == "null":
         return False
-    host = request.headers.get("host")
-    if not host:
-        return False
     parsed = urlsplit(origin)
     if parsed.scheme not in {"http", "https"}:
         return False
-    return parsed.netloc.lower() == host.lower()
+    puerto = parsed.port or (443 if parsed.scheme == "https" else 80)
+    return ((parsed.hostname or "").lower(), puerto) in allowed_origins(request)
+
+
+def fetch_site_is_local(request: Request) -> bool:
+    """Sec-Fetch-Site: solo 'same-origin' puede modificar estado.
+
+    'cross-site' y 'same-site' (otro puerto u otro host del mismo sitio) quedan
+    fuera; 'none' es la navegacion directa y solo llega en peticiones GET.
+    """
+    sitio = request.headers.get("sec-fetch-site")
+    if not sitio:
+        return True
+    return sitio == "same-origin"
 
 
 @asynccontextmanager
@@ -127,17 +155,40 @@ def create_app() -> FastAPI:
     @app.middleware("http")
     async def origin_guard(request: Request, call_next):
         """Bloquea el envio desde paginas de otro origen hacia las rutas POST."""
-        if request.method in STATE_CHANGING_METHODS and not origin_is_allowed(request):
-            return apply_security_headers(
-                JSONResponse(
-                    status_code=403,
-                    content={
-                        "detail": "Origen no permitido para una peticion que modifica estado",
-                        "status_code": 403,
-                    },
+        if request.method in STATE_CHANGING_METHODS:
+            if not origin_is_allowed(request) or not fetch_site_is_local(request):
+                return apply_security_headers(
+                    JSONResponse(
+                        status_code=403,
+                        content={
+                            "detail": "Origen no permitido para una peticion que modifica estado",
+                            "status_code": 403,
+                        },
+                    )
                 )
-            )
         return await call_next(request)
+
+    @app.middleware("http")
+    async def session_cookie(request: Request, call_next):
+        """Entrega la cookie de sesion al cargar la interfaz.
+
+        La cookie es HttpOnly y SameSite=Strict: el navegador la envia sola en
+        las peticiones del mismo sitio y no viaja a ningun otro. Las rutas que
+        modifican estado la exigen.
+        """
+        response = await call_next(request)
+        if response.headers.get("content-type", "").startswith("text/html"):
+            state = get_state()
+            actual = request.cookies.get(SESSION_COOKIE, "")
+            if not state.sessions.valid(actual):
+                response.set_cookie(
+                    SESSION_COOKIE,
+                    state.sessions.create(),
+                    httponly=True,
+                    samesite="strict",
+                    path="/",
+                )
+        return response
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
@@ -180,6 +231,12 @@ def create_app() -> FastAPI:
                 },
             )
         )
+
+    # El Host lo elige el cliente: se acota a los nombres locales reales.
+    app.add_middleware(
+        TrustedHostMiddleware,
+        allowed_hosts=["127.0.0.1", "localhost", "testserver", "[::1]"],
+    )
 
     app.include_router(topology_router)
     app.include_router(devices_router)

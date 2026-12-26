@@ -15,6 +15,7 @@ import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 
+from ..core.safety import sanitize_secrets
 from ..models.schemas import (
     Device,
     DeviceRole,
@@ -30,6 +31,20 @@ _HOSTNAME_PATTERNS = (
     re.compile(r"(?im)^sysname\s+(\S+)"),
     re.compile(r"(?im)^set\s+hostname\s+(\S+)"),
     re.compile(r"(?im)^set\s+name=(\S+)"),
+)
+
+# Campos de texto de los modelos normalizados: toda la configuracion que sale
+# del driver pasa por el sanitizador antes de persistirse o mostrarse.
+INTERFACE_TEXT_FIELDS = ("name", "alias", "description")
+NEIGHBOR_TEXT_FIELDS = ("raw",)
+POLICY_TEXT_FIELDS = (
+    "policy_id",
+    "name",
+    "src",
+    "dst",
+    "action",
+    "service",
+    "schedule",
 )
 
 
@@ -51,6 +66,18 @@ class DeviceSpec:
     mode: str = "mock_lab"
     extra: dict = field(default_factory=dict)
 
+
+
+def _sanitize_fields(model, fields: tuple[str, ...]):
+    """Enmascara los secretos de los campos de texto de un modelo normalizado."""
+    updates: dict = {}
+    for field in fields:
+        value = getattr(model, field, "")
+        if isinstance(value, str) and value:
+            sanitized = sanitize_secrets(value)
+            if sanitized != value:
+                updates[field] = sanitized
+    return model.model_copy(update=updates) if updates else model
 
 class BaseDeviceDriver(ABC):
     """Interfaz comun a los drivers multi-vendor."""
@@ -117,8 +144,6 @@ class BaseDeviceDriver(ABC):
 
     def collect(self, spec: DeviceSpec) -> DeviceSnapshot:
         """Recopila la informacion del equipo y la normaliza."""
-        from ..core.safety import sanitize_secrets
-
         if spec.mode == "mock_lab":
             version_out = self._mock_output(spec.id, "version")
             config = self._mock_output(spec.id, "config")
@@ -150,15 +175,21 @@ class BaseDeviceDriver(ABC):
             raw_config=sanitize_secrets(config),
         )
         interfaces = [
-            i.model_copy(update={"device_id": device.id})
+            _sanitize_fields(
+                i.model_copy(update={"device_id": device.id}), INTERFACE_TEXT_FIELDS
+            )
             for i in self.parse_interfaces(config)
         ]
         neighbors = [
-            n.model_copy(update={"local_device_id": device.id})
+            _sanitize_fields(
+                n.model_copy(update={"local_device_id": device.id}), NEIGHBOR_TEXT_FIELDS
+            )
             for n in self.parse_neighbors(neighbors_out)
         ]
         policies = [
-            p.model_copy(update={"device_id": device.id})
+            _sanitize_fields(
+                p.model_copy(update={"device_id": device.id}), POLICY_TEXT_FIELDS
+            )
             for p in self.parse_firewall_policies(policies_out)
         ]
         return DeviceSnapshot(

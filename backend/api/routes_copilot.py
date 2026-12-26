@@ -2,24 +2,30 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from ..copilot.agent import Copilot
-from .deps import get_state
+from .deps import get_state, require_write_access
 
 router = APIRouter(prefix="/api/copilot", tags=["copiloto"])
+
+MAX_QUESTION_LENGTH = 500
 
 
 class CopilotRequest(BaseModel):
     """Pregunta del ingeniero y contexto opcional."""
 
-    question: str = Field(min_length=3, description="Pregunta de diagnostico")
-    device_id: str | None = None
-    finding_id: str | None = None
+    question: str = Field(
+        min_length=3,
+        max_length=MAX_QUESTION_LENGTH,
+        description="Pregunta de diagnostico",
+    )
+    device_id: str | None = Field(default=None, max_length=64)
+    finding_id: str | None = Field(default=None, max_length=64)
 
 
-@router.post("/analyze")
+@router.post("/analyze", dependencies=[Depends(require_write_access)])
 def analyze(payload: CopilotRequest) -> dict:
     """Analiza la topologia y las alertas vigentes para responder al ingeniero."""
     state = get_state()
@@ -32,8 +38,17 @@ def analyze(payload: CopilotRequest) -> dict:
     device_config = ""
     device_label = ""
     if payload.device_id:
+        if payload.device_id not in {node.id for node in graph.nodes}:
+            raise HTTPException(
+                status_code=404, detail=f"Equipo inexistente: {payload.device_id}"
+            )
         device_label = payload.device_id
         device_config = state.config_of(payload.device_id)
+    if payload.finding_id:
+        if payload.finding_id not in {finding.id for finding in graph.findings}:
+            raise HTTPException(
+                status_code=404, detail=f"Hallazgo inexistente: {payload.finding_id}"
+            )
     copilot = Copilot(state.settings)
     answer = copilot.analyze(
         question=payload.question,

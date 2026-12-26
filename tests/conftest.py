@@ -16,6 +16,8 @@ if _TEST_DB.exists():
 os.environ["NETSEC_DB_PATH"] = str(_TEST_DB)
 os.environ["NETSEC_MODE"] = "mock_lab"
 os.environ["NETSEC_SCAN_TTL_MIN"] = "0"
+os.environ["NETSEC_API_TOKEN"] = "token-de-prueba"
+os.environ["NETSEC_INVENTORY_DIR"] = str(PROJECT_ROOT)
 
 import pytest  # noqa: E402
 
@@ -55,6 +57,8 @@ def client(app):
     from fastapi.testclient import TestClient
 
     with TestClient(app) as test_client:
+        # La cookie de sesion se entrega al cargar la interfaz del navegador.
+        test_client.get("/")
         test_client.post("/api/scan", json={"mode": "mock_lab", "force": True})
         yield test_client
 

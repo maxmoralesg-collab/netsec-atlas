@@ -7,11 +7,13 @@ se registra y el snapshot queda marcado como parcial.
 
 from __future__ import annotations
 
+import ipaddress
 import os
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
+from ..core.config import get_settings
 from ..core.logging import get_logger
 from ..drivers.base import DeviceSpec
 from ..drivers.registry import get_driver
@@ -54,11 +56,45 @@ def mock_lab_specs() -> list[DeviceSpec]:
     return specs
 
 
+def allowed_networks(csv: str) -> list:
+    """Redes autorizadas segun NETSEC_ALLOWED_SUBNETS (lista de CIDR)."""
+    redes = []
+    for item in (csv or "").split(","):
+        item = item.strip()
+        if not item:
+            continue
+        try:
+            redes.append(ipaddress.ip_network(item, strict=False))
+        except ValueError:
+            continue
+    return redes
+
+
+def resolve_inventory_path(path: str | Path) -> Path:
+    """Resuelve el inventario dentro del directorio configurado.
+
+    El archivo tiene que estar dentro de NETSEC_INVENTORY_DIR (por defecto el
+    raiz del proyecto): un POST no puede elegir que fichero se lee.
+    """
+    settings = get_settings()
+    raiz = Path(settings.inventory_dir).resolve()
+    candidato = Path(path)
+    if not candidato.is_absolute():
+        candidato = raiz / candidato
+    candidato = candidato.resolve()
+    if raiz != candidato and raiz not in candidato.parents:
+        raise ValueError(
+            "El inventario debe estar dentro del directorio de inventarios configurado."
+        )
+    return candidato
+
+
 def load_inventory(path: str | Path) -> list[DeviceSpec]:
     """Carga un inventario YAML o JSON. Las claves se resuelven por variable de entorno."""
-    inventory_path = Path(path)
+    settings = get_settings()
+    inventory_path = resolve_inventory_path(path)
     if not inventory_path.exists():
-        raise FileNotFoundError(f"Inventario no encontrado: {inventory_path}")
+        raise FileNotFoundError("El inventario configurado no existe o no es legible.")
     text = inventory_path.read_text(encoding="utf-8")
     if inventory_path.suffix.lower() in (".yaml", ".yml"):
         import yaml
@@ -69,8 +105,21 @@ def load_inventory(path: str | Path) -> list[DeviceSpec]:
 
         data = json.loads(text)
 
+    redes = allowed_networks(getattr(settings, "allowed_subnets", ""))
     specs: list[DeviceSpec] = []
     for entry in data.get("devices", []):
+        host = str(entry.get("host", "") or "")
+        if redes:
+            try:
+                direccion = ipaddress.ip_address(host)
+            except ValueError:
+                raise ValueError(
+                    "No se puede validar el host del inventario contra las subredes autorizadas."
+                ) from None
+            if not any(direccion in red for red in redes):
+                raise ValueError(
+                    "El inventario declara un host fuera de las subredes autorizadas."
+                )
         username = ""
         password = ""
         if entry.get("username_env"):
@@ -103,7 +152,7 @@ class Scanner:
     def __init__(self, storage=None, auditor: Auditor | None = None) -> None:
         from ..db.storage import Storage
 
-        self.storage = storage or Storage("data/netsec_atlas.db")
+        self.storage = storage or Storage(get_settings().db_path)
         self.auditor = auditor or Auditor()
 
     # ------------------------------------------------------------------
@@ -111,7 +160,9 @@ class Scanner:
         if mode == "mock_lab":
             specs = mock_lab_specs()
         else:
-            specs = load_inventory(inventory_path or "inventory.yaml")
+            specs = load_inventory(
+                inventory_path or getattr(get_settings(), "inventory_path", "inventory.yaml")
+            )
         snapshots, errors = self._collect(specs)
         graph = self._build(snapshots, errors, mode)
         snapshot_id = self.storage.save_snapshot(

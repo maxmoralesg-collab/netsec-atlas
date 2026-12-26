@@ -1,17 +1,57 @@
-"""Estado de la aplicacion y dependencias compartidas."""
+"""Estado de la aplicacion y dependencias compartidas.
+
+Incluye el almacen de sesiones de navegador: las rutas que modifican estado
+(escaneo y copiloto) exigen una sesion vigente o el token de API, de modo que
+un POST suplantado desde otro sitio no llega a ejecutarse.
+"""
 
 from __future__ import annotations
 
 import asyncio
+import hmac
+import secrets
+import time
+from collections import OrderedDict
 from datetime import datetime, timezone
+
+from fastapi import HTTPException, Request
 
 from ..core.config import get_settings
 from ..db.storage import Storage
 from ..engine.scanner import Scanner
 
+SESSION_COOKIE = "netsec_session"
+MAX_SESSIONS = 8
+
+
+class SessionStore:
+    """Sesiones de navegador activas, en memoria.
+
+    Cada sesion es un valor aleatorio que viaja en una cookie HttpOnly y
+    SameSite=Strict. No protege frente a un proceso local que pueda leer la
+    pagina servida: protege frente a peticiones suplantadas desde otro sitio.
+    """
+
+    def __init__(self, limite: int = MAX_SESSIONS) -> None:
+        self._tokens: OrderedDict[str, float] = OrderedDict()
+        self._limite = limite
+
+    def create(self) -> str:
+        token = secrets.token_urlsafe(32)
+        self._tokens[token] = time.time()
+        while len(self._tokens) > self._limite:
+            self._tokens.popitem(last=False)
+        return token
+
+    def valid(self, token: str | None) -> bool:
+        return bool(token) and token in self._tokens
+
+    def clear(self) -> None:
+        self._tokens.clear()
+
 
 class AppState:
-    """Estado global: storage, scanner, ultimo grafo y lock de escaneo."""
+    """Estado global: storage, scanner, ultimo grafo, sesiones y lock de escaneo."""
 
     def __init__(self) -> None:
         self.settings = get_settings()
@@ -23,6 +63,7 @@ class AppState:
         self.last_scan_at: datetime | None = None
         self.last_scan_status: str = "idle"
         self.last_scan_errors: list[dict] = []
+        self.sessions = SessionStore()
 
     @property
     def storage(self) -> Storage:
@@ -81,6 +122,7 @@ class AppState:
         self.last_scan_at = None
         self.last_scan_status = "idle"
         self.last_scan_errors = []
+        self.sessions.clear()
 
 
 _state = AppState()
@@ -88,3 +130,26 @@ _state = AppState()
 
 def get_state() -> AppState:
     return _state
+
+
+def require_write_access(request: Request) -> None:
+    """Exige credencial para las rutas que modifican estado.
+
+    Se acepta una sesion de navegador (cookie HttpOnly) o el token de API en la
+    cabecera X-NetSec-Token. Sin ninguna de las dos, la peticion responde 401.
+    """
+    state = get_state()
+    cookie = request.cookies.get(SESSION_COOKIE, "")
+    if state.sessions.valid(cookie):
+        return
+    esperado = getattr(state.settings, "api_token", "")
+    aportado = request.headers.get("x-netsec-token", "")
+    if esperado and aportado and hmac.compare_digest(aportado, esperado):
+        return
+    raise HTTPException(
+        status_code=401,
+        detail=(
+            "Se requiere una sesion valida del navegador o el token de API "
+            "en la cabecera X-NetSec-Token."
+        ),
+    )

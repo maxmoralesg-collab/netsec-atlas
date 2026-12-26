@@ -95,11 +95,25 @@ devices:
     password_env: NETSEC_DEV_CISCO01_PASS
 ~~~
 
-4. Lanza el escaneo real:
+4. Define un token de API en el .env (recomendado: habilita el acceso desde scripts):
 
 ~~~
-Invoke-RestMethod -Uri http://127.0.0.1:8000/api/scan -Method Post -ContentType 'application/json' -Body '{"mode":"inventory","force":true}'
+NETSEC_API_TOKEN=<valor-aleatorio-largo>
 ~~~
+
+   Las rutas que modifican estado (escaneo y copiloto) exigen una sesion del
+   navegador o este token. Sin el, la peticion responde 401.
+
+5. Lanza el escaneo real:
+
+~~~
+$token = (Get-Content .env | Select-String '^NETSEC_API_TOKEN=').ToString().Split('=')[1]
+Invoke-RestMethod -Uri http://127.0.0.1:8000/api/scan -Method Post -ContentType 'application/json' -Headers @{ 'X-NetSec-Token' = $token } -Body '{"mode":"inventory","force":true}'
+~~~
+
+   El inventario se toma siempre del servidor (`NETSEC_INVENTORY`), nunca del
+   cuerpo de la peticion: tiene que estar dentro de `NETSEC_INVENTORY_DIR` y sus
+   hosts dentro de `NETSEC_ALLOWED_SUBNETS`.
 
 Recomendaciones para el inventario real:
 
@@ -158,6 +172,10 @@ muestran para copia manual.
 
 Documentacion interactiva: http://127.0.0.1:8000/api/docs
 
+Las rutas **POST** exigen credencial: la cookie de sesion que el navegador recibe al
+cargar la interfaz, o el token de API en la cabecera `X-NetSec-Token` para scripts.
+El resto de rutas son de solo lectura y no requieren credencial.
+
 ---
 
 ## 6. Seguridad del motor
@@ -179,6 +197,28 @@ Documentacion interactiva: http://127.0.0.1:8000/api/docs
   sha256, nunca con 'unsafe-inline'.
 - **XSS**: el frontend inserta todo dato dinamico con textContent o con el helper
   escapeHtml de frontend/js/api.js.
+
+### 6.1 Control de acceso a la API
+
+- **Sesion de navegador**: al cargar la interfaz, el servidor entrega una cookie
+  `netsec_session` HttpOnly y SameSite=Strict. Las rutas POST la exigen. Al ser
+  SameSite=Strict, el navegador no la envia a ningun otro sitio.
+- **Token de API**: `NETSEC_API_TOKEN` en el .env habilita el acceso desde scripts
+  con la cabecera `X-NetSec-Token` (comparacion en tiempo constante). El token no se
+  publica en la pagina. Si no se define, las rutas POST solo aceptan la sesion del
+  navegador.
+- **Origenes permitidos**: el `Origin` se compara con los del propio servidor, tomados
+  del scope de la conexion y nunca de la cabecera `Host` (que elige el cliente): un
+  ataque de DNS rebinding no cuela. `Sec-Fetch-Site` debe ser `same-origin` y el
+  `Host` queda acotado a los nombres locales.
+- **Inventario confinado**: el archivo de inventario solo se lee del servidor, dentro
+  de `NETSEC_INVENTORY_DIR`, y sus hosts deben caer en `NETSEC_ALLOWED_SUBNETS`. Los
+  errores no devuelven rutas del sistema.
+- **Frontera de confianza**: esta plataforma esta pensada para un operador local de
+  confianza. El token protege frente a peticiones suplantadas desde otro sitio y
+  frente al uso accidental desde scripts; no frente a un proceso local que pueda
+  leer el `.env`. Para ese escenario, servir la API fuera del equipo requiere
+  revisar el despliegue completo.
 
 ---
 

@@ -143,6 +143,13 @@ Commit: `feat(fase-8): cierra el frontend, alinea la documentacion y deja la sui
 
 ### Fase 9 — Sellar la superficie de ataque
 
+> **Estado: ejecutada el 2026-12-26.** T9.1 a T9.10 completadas y 3 tareas extra
+> (coste del copiloto, prompt injection y `.env.example`). Cambios sobre lo previsto:
+> el navegador se autentica con una **cookie de sesion** HttpOnly y SameSite=Strict
+> (el token de API no se publica en la pagina); el sanitizador enmascara todo el
+> valor que sigue a la clave, no solo el primer token; y el inventario se confina
+> ademas a las subredes autorizadas.
+
 Objetivo: que solo el operador autenticado y desde el navegador local pueda operar la plataforma, y
 que ningun secreto salga en claro.
 
@@ -176,7 +183,7 @@ Objetivo: que cada alerta sea verdad y que ninguna falta. Antes de tocar una reg
 | T10.4 | M-04 | `lldp.py`: `flush()` al detectar un nuevo `Device ID:`; deducir el protocolo del bloque (`Port ID (outgoing port):` ⇒ CDP); parseo tolerante de `Port ID`/`Interface` sin `ValueError`. | El bloque CDP de 2 vecinos devuelve 2 vecinos; la forma `lldpcli` no tumba el equipo; el grafo recupera los enlaces L2 del lab. |
 | T10.5 | M-05 | `loops.py`: normalizar cualquier modo que contenga `pvst`; anadir `stp_port_state` al modelo y no afirmar "sin puerto bloqueado" sin evidencia; "Root Bridge" solo si la prioridad gana frente al core, con la prioridad por VLAN real. | `rapid-pvst` vs `mstp` genera CRITICAL; el hallazgo de ciclo cita la linea que lo demuestra. |
 | T10.6 | M-06 | Modelo `FirewallPolicy` con `srcaddr`/`dstaddr`/`srcintf`/`dstintf`; el driver Fortinet los rellena; la regla any-any exige direcciones, no interfaces. | Una politica `srcaddr=all,dstaddr=all` sin UTM/IPS genera CRITICAL; una politica restringida no genera nada. |
-| T10.7 | M-07 | `cli_hardening.py`: usar `WEAK_COMMUNITIES`; separar la severidad WAN de la de exposicion general; quitar el `break`; regex de MikroTik tolerante al orden de claves de RouterOS. | Un community fuerte no se reporta; se reportan las multiples politicas WAN de un equipo. |
+| T10.7 | M-07 | `cli_hardening.py`: usar `WEAK_COMMUNITIES`; separar la severidad WAN de la de exposicion general; quitar el `break`; regex de MikroTik tolerante al orden de claves de RouterOS. **Ojo**: desde la Fase 9 el valor de la community llega enmascarado al analizador, asi que el juicio "community debil vs fuerte" hay que tomarlo del valor previo al saneado (capturarlo en el driver, antes de sanear). | Un community fuerte no se reporta; se reportan las multiples politicas WAN de un equipo. |
 | T10.8 | M-08 | `incompatibility.py`: materializar el PVID por defecto (1) al parsear VRP; MTU efectivo 1500 cuando no se declara; comparar subredes solo en enlaces L3 y tratar /31 y /32 como compatibles; asimetria de descubrimiento generica (no solo Huawei). | La matriz de la T10.0 sigue verde y los casos negativos nuevos tambien. |
 | T10.9 | M-09 | ID de hallazgo por hash de contenido (`INC-xxxx`) en lugar de posicional. | El drift entre dos snapshots con el mismo grafo no reporta hallazgos nuevos ni resueltos. |
 | T10.10 | M-10 | Propagar `Interface.is_up` a `Link.up`. | Un puerto `shutdown` aparece como enlace inactivo. |

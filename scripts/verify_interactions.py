@@ -178,6 +178,31 @@ class Navegador:
                 raise RuntimeError(resultado.get("description", "error de JavaScript"))
             return resultado.get("value")
 
+    def capturar(self, ruta: str) -> str:
+        """Captura la pantalla por CDP, con la pagina ya cargada."""
+        import base64
+
+        self.contador += 1
+        identificador = self.contador
+        self.ws.send(
+            json.dumps(
+                {
+                    "id": identificador,
+                    "method": "Page.captureScreenshot",
+                    "params": {"format": "png", "captureBeyondViewport": False},
+                }
+            )
+        )
+        while True:
+            mensaje = json.loads(self.ws.recv())
+            if mensaje.get("id") != identificador:
+                continue
+            if "error" in mensaje:
+                raise RuntimeError(mensaje["error"])
+            datos = mensaje.get("result", {}).get("data", "")
+            Path(ruta).write_bytes(base64.b64decode(datos))
+            return ruta
+
     def cerrar(self) -> None:
         try:
             self.ws.close()
@@ -219,6 +244,22 @@ COMPROBACIONES = [
           var conIcono = document.querySelectorAll('#device-list .device-item img.device-icon');
           return items.length === 9 && conIcono.length === 9 &&
             document.getElementById('rail-device-count').textContent === '9';
+        })()
+        """,
+    ),
+    (
+        "el mapa dibuja los nodos con posicion",
+        """
+        (function () {
+          if (!window.__NETSEC__ || !window.__NETSEC__.map) { return false; }
+          var nodos = window.__NETSEC__.map.cy.nodes();
+          if (nodos.length !== 9) { return false; }
+          var dibujados = 0;
+          nodos.forEach(function (nodo) {
+            var p = nodo.position();
+            if (p && (p.x !== 0 || p.y !== 0)) { dibujados += 1; }
+          });
+          return dibujados === nodos.length;
         })()
         """,
     ),
@@ -309,7 +350,9 @@ COMPROBACIONES = [
 ]
 
 
-def verificar(url: str | None = None) -> tuple[bool, list[str], list[tuple[str, object]]]:
+def verificar(
+    url: str | None = None, captura: str | None = None
+) -> tuple[bool, list[str], list[tuple[str, object]]]:
     navegador = find_browser()
     if not navegador:
         return False, ["No se encontro Chrome ni Edge en esta maquina"], []
@@ -353,6 +396,9 @@ def verificar(url: str | None = None) -> tuple[bool, list[str], list[tuple[str, 
             detalle.append((nombre, valor))
             if valor is not True:
                 fallos.append(f"{nombre}: el control no respondio como se espera (valor: {valor})")
+        if captura:
+            control.capturar(captura)
+            detalle.append(("captura de pantalla", captura))
         return not fallos, fallos, detalle
     finally:
         if control is not None:
@@ -368,9 +414,12 @@ def verificar(url: str | None = None) -> tuple[bool, list[str], list[tuple[str, 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Verifica las interacciones del frontend con CDP")
     parser.add_argument("--url", default=None, help="URL de una instancia ya levantada")
+    parser.add_argument(
+        "--screenshot", default=None, help="Ruta del PNG que se captura con la pagina cargada"
+    )
     args = parser.parse_args()
 
-    ok, fallos, detalle = verificar(args.url)
+    ok, fallos, detalle = verificar(args.url, args.screenshot)
     for nombre, valor in detalle:
         print(("OK   " if valor is True else "FALLO") + f" {nombre} ({valor})")
     if ok:

@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_ENV_FILE = PROJECT_ROOT / ".env"
 
 
-def load_env_file(path: str | os.PathLike | None = None) -> dict[str, str]:
-    """Lee un archivo .env simple. No sobreescribe variables ya presentes."""
-    target = Path(path) if path else PROJECT_ROOT / ".env"
+@lru_cache(maxsize=16)
+def _read_env_file(path: str) -> dict[str, str]:
+    """Lee un archivo .env simple. El contenido queda cacheado: no se relee."""
+    target = Path(path)
     values: dict[str, str] = {}
     if not target.exists():
         return values
@@ -23,9 +25,20 @@ def load_env_file(path: str | os.PathLike | None = None) -> dict[str, str]:
         key, _, value = line.partition("=")
         key = key.strip()
         value = value.strip().strip('"').strip("'")
-        if key and key not in os.environ:
+        if key:
             values[key] = value
     return values
+
+
+def load_env_file(path: str | os.PathLike | None = None) -> dict[str, str]:
+    """Lee un archivo .env simple (cacheado). No sobreescribe variables ya presentes."""
+    target = str(Path(path).expanduser()) if path else str(DEFAULT_ENV_FILE)
+    return {k: v for k, v in _read_env_file(target).items() if k not in os.environ}
+
+
+def clear_env_cache() -> None:
+    """Olvida el .env cacheado (para recargar la configuracion a mano)."""
+    _read_env_file.cache_clear()
 
 
 def _env(name: str, default: str = "") -> str:
@@ -47,6 +60,15 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
+def _absolute_path(value: str, default: str) -> str:
+    """Resuelve una ruta contra PROJECT_ROOT. Una ruta absoluta se respeta tal cual."""
+    raw = (value or "").strip() or default
+    path = Path(raw).expanduser()
+    if not path.is_absolute():
+        path = PROJECT_ROOT / path
+    return str(path.resolve())
+
+
 @dataclass(frozen=True)
 class Settings:
     host: str
@@ -55,12 +77,15 @@ class Settings:
     mode: str
     scan_ttl_min: int
     nvd_live: bool
-    nvd_api_key: str
-    llm_api_key: str
+    nvd_api_key: str = field(repr=False)
+    llm_api_key: str = field(repr=False)
     llm_base_url: str
     llm_model: str
     llm_timeout: int
     inventory_path: str
+    api_token: str = field(repr=False)
+    allowed_subnets: str
+    inventory_dir: str
 
     @property
     def llm_enabled(self) -> bool:
@@ -72,7 +97,9 @@ def get_settings() -> Settings:
     return Settings(
         host=_env("NETSEC_HOST", "127.0.0.1"),
         port=_env_int("NETSEC_PORT", 8000),
-        db_path=_env("NETSEC_DB_PATH", "data/netsec_atlas.db"),
+        db_path=_absolute_path(
+            _env("NETSEC_DB_PATH", "data/netsec_atlas.db"), "data/netsec_atlas.db"
+        ),
         mode=_env("NETSEC_MODE", "mock_lab"),
         scan_ttl_min=_env_int("NETSEC_SCAN_TTL_MIN", 15),
         nvd_live=_env_bool("NETSEC_NVD_LIVE", False),
@@ -81,5 +108,12 @@ def get_settings() -> Settings:
         llm_base_url=_env("LLM_BASE_URL", "https://api.openai.com/v1"),
         llm_model=_env("LLM_MODEL", ""),
         llm_timeout=_env_int("LLM_TIMEOUT", 30),
-        inventory_path=_env("NETSEC_INVENTORY", "inventory.yaml"),
+        inventory_path=_absolute_path(
+            _env("NETSEC_INVENTORY", "inventory.yaml"), "inventory.yaml"
+        ),
+        api_token=_env("NETSEC_API_TOKEN", ""),
+        allowed_subnets=_env("NETSEC_ALLOWED_SUBNETS", "").strip(),
+        inventory_dir=_absolute_path(
+            _env("NETSEC_INVENTORY_DIR", str(PROJECT_ROOT)), str(PROJECT_ROOT)
+        ),
     )
