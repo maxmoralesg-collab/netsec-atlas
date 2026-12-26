@@ -63,6 +63,8 @@ class AppState:
         self.last_scan_at: datetime | None = None
         self.last_scan_status: str = "idle"
         self.last_scan_errors: list[dict] = []
+        # De donde sale el grafo que se sirve: "restaurado", "escaneado" o "ninguno".
+        self.data_source: str = "ninguno"
         self.sessions = SessionStore()
 
     @property
@@ -122,6 +124,7 @@ class AppState:
         self.last_scan_at = None
         self.last_scan_status = "idle"
         self.last_scan_errors = []
+        self.data_source = "ninguno"
         self.sessions.clear()
 
 

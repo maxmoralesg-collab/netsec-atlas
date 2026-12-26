@@ -1,3 +1,8 @@
+-- Esquema base del catálogo (version 0 de PRAGMA user_version).
+-- Las mejoras posteriores (indices, columnas nuevas) NO se anaden aqui: van como
+-- migraciones en backend/db/storage.py, de forma que una base ya desplegada con el
+-- esquema v0 se actualiza sin perder datos.
+
 PRAGMA journal_mode=WAL;
 
 CREATE TABLE IF NOT EXISTS snapshots (

@@ -93,6 +93,11 @@ class Settings:
     syslog_port: int
     siem_url: str
     siem_token: str = field(repr=False)
+    # --- Escala y persistencia ---
+    scan_concurrency: int
+    conn_timeout: int
+    conn_retries: int
+    snapshot_retention: int
 
     @property
     def llm_enabled(self) -> bool:
@@ -131,4 +136,8 @@ def get_settings() -> Settings:
         syslog_port=_env_int("NETSEC_SYSLOG_PORT", 514),
         siem_url=_env("NETSEC_SIEM_URL", "").strip(),
         siem_token=_env("NETSEC_SIEM_TOKEN", ""),
+        scan_concurrency=max(1, min(16, _env_int("NETSEC_SCAN_CONCURRENCY", 8))),
+        conn_timeout=max(5, _env_int("NETSEC_CONN_TIMEOUT", 15)),
+        conn_retries=max(0, min(5, _env_int("NETSEC_CONN_RETRIES", 2))),
+        snapshot_retention=max(1, _env_int("NETSEC_SNAPSHOT_RETENTION", 50)),
     )

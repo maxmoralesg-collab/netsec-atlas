@@ -25,6 +25,25 @@ class SafetyError(Exception):
     """Una orden o peticion violo la politica de solo lectura."""
 
 
+# Metodos de transporte soportados contra un equipo real. El metodo lo declara
+# el inventario; cualquier otro valor se rechaza antes de abrir conexion, para
+# no intentar nunca SSH contra un puerto de API.
+SUPPORTED_METHODS: tuple[str, ...] = ("ssh", "restapi", "netconf")
+
+
+class UnsupportedMethodError(SafetyError):
+    """El inventario declara un metodo de transporte que la plataforma no admite."""
+
+    def __init__(self, method: str, device_id: str = "") -> None:
+        self.method = method
+        self.device_id = device_id
+        detalle = f" ({device_id})" if device_id else ""
+        super().__init__(
+            f"Metodo de transporte no soportado: {method!r}{detalle}. "
+            f"Admitidos: {', '.join(SUPPORTED_METHODS)}."
+        )
+
+
 # Denylist anclada: el primer token debe coincidir exactamente o ir seguido de separador.
 # Nunca se evalua por subcadena, para no bloquear lecturas legitimas como
 # "show running-config", "display current-configuration" o "/ip/route/print".

@@ -20,6 +20,7 @@ from urllib.parse import urlsplit
 from ..core.config import get_settings
 from ..core.events import emit_error
 from ..core.logging import configure_logging, get_logger
+from ..engine.snapshot_restore import restore_graph
 from .deps import SESSION_COOKIE, get_state
 from .routes_alerts import router as alerts_router
 from .routes_copilot import router as copilot_router
@@ -115,12 +116,48 @@ def fetch_site_is_local(request: Request) -> bool:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Si no hay snapshot, lanza un escaneo del laboratorio para tener datos."""
+    """Arranque sin re-escanear: restaura el ultimo snapshot o escanea una vez.
+
+    En un servidor con acceso a la red, re-escanear todo al arrancar es
+    excepcionalmente caro. Si la base de datos tiene un snapshot, se restaura el
+    grafo tal cual. Solo si no hay ninguno se lanza un escaneo, y se hace en el
+    modo configurado (NETSEC_MODE), no siempre en el laboratorio.
+    """
     settings = get_settings()
     state = get_state()
-    if state.graph is None:
+
+    snapshot_id = None
+    try:
+        snapshot_id = state.storage.latest_snapshot_id()
+    except Exception as exc:  # pragma: no cover - defensivo
+        LOGGER.warning("No se pudo leer el ultimo snapshot: %s", exc)
+
+    if snapshot_id:
         try:
-            result = state.scanner.scan("mock_lab")
+            payload = state.storage.snapshot_payload(snapshot_id)
+            graph = restore_graph(payload)
+        except Exception as exc:  # pragma: no cover - defensivo
+            LOGGER.warning("No se pudo restaurar el snapshot %s: %s", snapshot_id, exc)
+        else:
+            state.graph = graph
+            state.graph.snapshot_id = snapshot_id
+            state.last_scan_status = "restored"
+            state.data_source = "restaurado"
+            LOGGER.info(
+                "Snapshot %s restaurado: %s nodos, %s enlaces, %s hallazgos",
+                snapshot_id,
+                len(graph.nodes),
+                len(graph.edges),
+                len(graph.findings),
+            )
+
+    if state.graph is None:
+        modo = (settings.mode or "mock_lab").strip()
+        try:
+            if modo == "inventory":
+                result = state.scanner.scan("inventory", settings.inventory_path)
+            else:
+                result = state.scanner.scan("mock_lab")
         except Exception as exc:  # pragma: no cover - defensivo
             LOGGER.error("No se pudo ejecutar el escaneo inicial: %s", exc)
         else:
@@ -129,8 +166,10 @@ async def lifespan(app: FastAPI):
             state._scanner_result = result
             state.last_scan_status = result.status
             state.last_scan_errors = result.errors
+            state.data_source = "escaneado"
             LOGGER.info(
-                "Escaneo inicial listo: %s nodos, %s enlaces, %s hallazgos",
+                "Escaneo inicial listo (%s): %s nodos, %s enlaces, %s hallazgos",
+                modo,
                 len(result.graph.nodes),
                 len(result.graph.edges),
                 len(result.graph.findings),

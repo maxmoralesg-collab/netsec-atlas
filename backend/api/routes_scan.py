@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..core.events import emit_session
 from ..core.logging import get_logger
+from ..core.safety import UnsupportedMethodError
 from .deps import auth_method, get_state, require_write_access
 
 LOGGER = get_logger(__name__)
@@ -66,11 +67,17 @@ async def post_scan(payload: ScanRequest, request: Request) -> dict:
                     "stats": state.graph.stats,
                 }
         try:
+            # El escaneo es concurrente por debajo (semáforo de equipos a la vez),
+            # pero la ruta sigue siendo sincrona para el cliente.
             result = await asyncio.to_thread(state.scanner.scan, payload.mode)
         except FileNotFoundError:
             raise HTTPException(
                 status_code=400, detail="El inventario configurado no existe o no es legible."
             ) from None
+        except UnsupportedMethodError as exc:
+            # Metodo de transporte no admitido: se rechaza la peticion entera,
+            # nunca se intenta SSH ni se devuelve un escaneo parcial en silencio.
+            raise HTTPException(status_code=400, detail=str(exc)) from None
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from None
         except Exception as exc:  # pragma: no cover - defensivo

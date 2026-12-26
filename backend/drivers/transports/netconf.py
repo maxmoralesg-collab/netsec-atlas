@@ -1,11 +1,17 @@
-"""Sesion NETCONF segura: solo operaciones de lectura."""
+"""Sesion NETCONF segura: solo operaciones de lectura.
+
+La verificacion de host key se hace ANTES del handshake: si el equipo no
+figura en known_hosts la sesion se rechaza sin abrir conexion. Las entradas
+con hash no se pueden comprobar localmente, asi que en ese caso la decision
+la toma el propio ncclient con hostkey_verify=True.
+"""
 
 from __future__ import annotations
 
 import os
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from ...core.safety import SafetyError
 
@@ -26,6 +32,55 @@ def known_hosts_path() -> Path:
     return DEFAULT_KNOWN_HOSTS
 
 
+def read_known_hosts(path: Path) -> tuple[set[str], bool]:
+    """Lee el known_hosts y devuelve (hosts declarados, hay entradas con hash).
+
+    Las entradas con hash ("|1|...") no se pueden verificar localmente: se
+    informa aparte para que la decision la tome el cliente SSH.
+    """
+    hosts: set[str] = set()
+    con_hash = False
+    try:
+        texto = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return hosts, con_hash
+    for linea in texto.splitlines():
+        limpia = linea.strip()
+        if not limpia or limpia.startswith("#"):
+            continue
+        campos = limpia.split()
+        if not campos:
+            continue
+        primer = campos[0]
+        if primer.startswith("|"):
+            con_hash = True
+            continue
+        # Una linea puede declarar varios hosts: "a,b ssh-rsa AAA...".
+        for host in primer.split(","):
+            hosts.add(host.strip())
+    return hosts, con_hash
+
+
+def host_en_known_hosts(host: str, port: int, path: Path) -> bool | None:
+    """True si el host esta declarado, False si no, None si no es decidible.
+
+    None corresponde a un known_hosts con entradas con hash: la verificacion
+    la hace el cliente SSH durante el handshake.
+    """
+    hosts, con_hash = read_known_hosts(path)
+    if con_hash:
+        return None
+    candidatos = {host, f"[{host}]:{port}"}
+    return bool(hosts & candidatos)
+
+
+def _conectar_ncclient(**kwargs: Any) -> Any:
+    """Conector por defecto: abre la sesion NETCONF con ncclient."""
+    from ncclient import manager
+
+    return manager.connect_ssh(**kwargs)
+
+
 class SafeNetconfSession:
     """Envoltura de ncclient que habilita unicamente get y get-config."""
 
@@ -36,14 +91,22 @@ class SafeNetconfSession:
         username: str = "",
         password: str = "",
         device_type: str = "huawei",
-        timeout: int = 30,
+        timeout: int | None = None,
+        max_retries: int | None = None,
+        connector: Callable[..., Any] | None = None,
     ) -> None:
+        from ...core.config import get_settings
+
+        settings = get_settings()
         self.host = host
         self.port = port
         self.username = username
         self.password = password
         self.device_type = device_type
-        self.timeout = timeout
+        self.timeout = int(settings.conn_timeout if timeout is None else timeout)
+        self.max_retries = int(settings.conn_retries if max_retries is None else max_retries)
+        self._connector = connector or _conectar_ncclient
+        self._device: Any | None = None
 
     # --- known_hosts ----------------------------------------------------
     def _unknown_host_cb(self, host: str, fingerprint: str) -> bool:
@@ -69,9 +132,15 @@ class SafeNetconfSession:
         return Path(handle.name)
 
     # --- sesion ---------------------------------------------------------
-    def _connect(self):
-        from ncclient import manager
+    @property
+    def is_open(self) -> bool:
+        """True si la sesion NETCONF ya esta conectada."""
+        return self._device is not None
 
+    def open(self) -> None:
+        """Abre la sesion si no lo esta, tras verificar la host key."""
+        if self._device is not None:
+            return
         known_hosts = known_hosts_path()
         if not known_hosts.exists():
             raise NetconfHostKeyError(
@@ -79,9 +148,17 @@ class SafeNetconfSession:
                 f"Crealo y agrega la huella del equipo {self.host}:{self.port} "
                 f"verificandola por un canal seguro."
             )
+        # Verificacion previa: un host desconocido no llega al handshake.
+        estado = host_en_known_hosts(self.host, self.port, known_hosts)
+        if estado is False:
+            raise NetconfHostKeyError(
+                f"El equipo {self.host}:{self.port} no esta en known_hosts ({known_hosts}). "
+                f"Verifica la huella por un canal seguro y agregala con: "
+                f"ssh-keyscan -p {self.port} {self.host} >> {known_hosts}"
+            )
         ssh_config = self._write_ssh_config(known_hosts)
         try:
-            device = manager.connect_ssh(
+            device = self._connector(
                 host=self.host,
                 port=self.port,
                 username=self.username,
@@ -98,7 +175,20 @@ class SafeNetconfSession:
         finally:
             ssh_config.unlink(missing_ok=True)
         device.timeout = self.timeout
-        return device
+        self._device = device
+
+    def close(self) -> None:
+        """Cierra la sesion. Es idempotente: cerrar dos veces no falla."""
+        device, self._device = self._device, None
+        if device is None:
+            return
+        self._close(device)
+
+    def __enter__(self) -> "SafeNetconfSession":
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self.close()
 
     @staticmethod
     def _close(device) -> None:
@@ -133,7 +223,8 @@ class SafeNetconfSession:
         operation = "get" if filter is None else "get-config"
         if operation not in ALLOWED_OPERATIONS:
             raise SafetyError(f"Operacion NETCONF no permitida: {operation}")
-        device = self._connect()
+        self.open()
+        device = self._device
         try:
             if operation == "get":
                 reply = device.get()
@@ -141,14 +232,38 @@ class SafeNetconfSession:
                 reply = device.get_config(
                     source="running", filter=self._filter_spec(filter)
                 )
-        finally:
-            self._close(device)
+        except SafetyError:
+            raise
+        except Exception as exc:
+            raise RuntimeError(f"Error NETCONF en {self.host}: {exc}") from exc
+        return str(reply)
+
+    def get_config(self, filter: str | None = None, source: str = "running") -> str:
+        """Ejecuta get-config sobre la fuente indicada y devuelve el XML.
+
+        El filtro se envia como argumento propio (filter=), nunca como source.
+        """
+        if source != "running":
+            raise SafetyError(f"Fuente NETCONF no permitida: {source}")
+        self.open()
+        device = self._device
+        try:
+            reply = device.get_config(
+                source="running", filter=self._filter_spec(filter)
+            )
+        except SafetyError:
+            raise
+        except Exception as exc:
+            raise RuntimeError(f"Error NETCONF en {self.host}: {exc}") from exc
         return str(reply)
 
     def get_capabilities(self) -> Any:
         """Devuelve las capacidades YANG declaradas por el equipo."""
-        device = self._connect()
+        self.open()
+        device = self._device
         try:
             return device.server_capabilities
-        finally:
-            self._close(device)
+        except SafetyError:
+            raise
+        except Exception as exc:
+            raise RuntimeError(f"Error NETCONF en {self.host}: {exc}") from exc

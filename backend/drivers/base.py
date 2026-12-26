@@ -11,12 +11,14 @@ Toda orden saliente pasa por safety.check_cli antes de ejecutarse.
 
 from __future__ import annotations
 
+import json
 import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+from typing import Any
 
 from ..core.logging import get_logger
-from ..core.safety import sanitize_secrets
+from ..core.safety import SUPPORTED_METHODS, UnsupportedMethodError, sanitize_secrets
 from ..models.schemas import (
     Device,
     DeviceRole,
@@ -162,6 +164,23 @@ def _sanitize_fields(model, fields: tuple[str, ...]):
                 updates[field] = sanitized
     return model.model_copy(update=updates) if updates else model
 
+def _como_texto(valor: Any) -> str:
+    """Convierte la respuesta de un API en texto plano.
+
+    Un API puede devolver JSON o texto; el driver trabaja siempre con texto.
+    """
+    if valor is None:
+        return ""
+    if isinstance(valor, str):
+        return valor
+    if isinstance(valor, (bytes, bytearray)):
+        return valor.decode("utf-8", errors="replace")
+    try:
+        return json.dumps(valor, ensure_ascii=False)
+    except (TypeError, ValueError):
+        return str(valor)
+
+
 class BaseDeviceDriver(ABC):
     """Interfaz comun a los drivers multi-vendor."""
 
@@ -226,10 +245,35 @@ class BaseDeviceDriver(ABC):
         return get_output(device_id, key, required=required)
 
     def run_cli(self, spec: DeviceSpec, commands: list[str]) -> dict[str, str]:
-        """Ejecuta comandos de solo lectura y devuelve su salida por comando."""
+        """Ejecuta comandos de solo lectura y devuelve su salida por comando.
+
+        El transporte lo decide spec.method: ssh, restapi o netconf. Un metodo
+        que la plataforma no admite se rechaza antes de abrir cualquier
+        conexion, y con restapi o netconf nunca se abre una sesion SSH (aunque
+        el puerto del inventario sea el 22).
+        """
         if spec.mode == "mock_lab":
             return {cmd: self._mock_output(spec.id, cmd, required=False) for cmd in commands}
 
+        metodo = (spec.method or "ssh").strip().lower()
+        if metodo not in SUPPORTED_METHODS:
+            raise UnsupportedMethodError(metodo, spec.id)
+        if metodo == "restapi":
+            return self._run_restapi(spec, commands)
+        if metodo == "netconf":
+            return self._run_netconf(spec, commands)
+        return self._run_ssh(spec, commands)
+
+    # ------------------------------------------------------------------
+    # Transportes
+    # ------------------------------------------------------------------
+    def _run_ssh(self, spec: DeviceSpec, commands: list[str]) -> dict[str, str]:
+        """Ejecuta los comandos por UNA sola sesion SSH abierta para el equipo.
+
+        Antes se abria una conexion por comando: con ocho comandos eso son ocho
+        handshakes por equipo. Ahora la sesion se abre una vez (de forma
+        perezosa, en el primer comando valido) y se reutiliza para todos.
+        """
         from .transports.ssh import SafeSshSession
 
         session = SafeSshSession(
@@ -240,7 +284,44 @@ class BaseDeviceDriver(ABC):
             vendor=self.vendor,
             device_type=spec.extra.get("netmiko_device_type", ""),
         )
-        return {cmd: session.run(cmd) for cmd in commands}
+        with session:
+            return {cmd: session.run(cmd) for cmd in commands}
+
+    def _run_restapi(self, spec: DeviceSpec, commands: list[str]) -> dict[str, str]:
+        """Lee por API REST. Nunca abre una sesion SSH.
+
+        Cada comando es una ruta relativa del API del equipo. verify_ssl llega
+        desde spec.extra, igual que el token.
+        """
+        from .transports.rest import SafeHttpClient
+
+        cliente = SafeHttpClient(
+            base_url=self._api_base_url(spec),
+            token=str(spec.extra.get("api_token", "") or ""),
+            verify=bool(spec.extra.get("verify_ssl", True)),
+        )
+        with cliente:
+            return {ruta: _como_texto(cliente.get(ruta)) for ruta in commands}
+
+    def _run_netconf(self, spec: DeviceSpec, commands: list[str]) -> dict[str, str]:
+        """Lee por NETCONF. Nunca abre una sesion SSH."""
+        from .transports.netconf import SafeNetconfSession
+
+        sesion = SafeNetconfSession(
+            host=spec.host,
+            port=spec.port or 830,
+            username=spec.username,
+            password=spec.password,
+            device_type=str(spec.extra.get("netconf_device_type", "") or self.vendor),
+        )
+        with sesion:
+            return {cmd: sesion.get_config() for cmd in commands}
+
+    def _api_base_url(self, spec: DeviceSpec) -> str:
+        """Base URL del API REST del equipo."""
+        esquema = str(spec.extra.get("api_scheme", "") or "https")
+        puerto = spec.port or 443
+        return f"{esquema}://{spec.host}:{puerto}/"
 
     def collect(self, spec: DeviceSpec) -> DeviceSnapshot:
         """Recopila la informacion del equipo y la normaliza."""
@@ -257,11 +338,21 @@ class BaseDeviceDriver(ABC):
                 LOGGER.warning("Fixture ausente en %s: %s", spec.id, exc)
                 return self._error_snapshot(spec, "fixture_missing")
         else:
-            outputs = self.run_cli(spec, list(self.cli_commands))
-            version_out = outputs.get(self.cli_commands[0], "")
-            config = outputs.get(self._config_command(), "")
-            neighbors_out = outputs.get(self._neighbors_command(), "")
-            policies_out = outputs.get(self._policies_command(), "")
+            outputs = self.run_cli(spec, self._requests_for(spec))
+            metodo = (spec.method or "ssh").strip().lower()
+            if metodo == "ssh":
+                version_out = outputs.get(self.cli_commands[0], "")
+                config = outputs.get(self._config_command(), "")
+                neighbors_out = outputs.get(self._neighbors_command(), "")
+                policies_out = outputs.get(self._policies_command(), "")
+            else:
+                # REST y NETCONF devuelven material estructurado: la respuesta
+                # cruda se conserva como configuracion del equipo y no se
+                # inventa una version que el parser de la familia no entiende.
+                config = "\n".join(outputs.values())
+                version_out = ""
+                neighbors_out = ""
+                policies_out = ""
 
         version_data = self.parse_version(version_out)
         hostname = version_data.get("hostname") or self.parse_hostname(config)

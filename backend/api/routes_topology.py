@@ -42,6 +42,7 @@ def health() -> dict:
             "write_access": "session de navegador o token X-NetSec-Token",
         },
         "events": event_counters(),
+        "data_source": state.data_source,
     }
 
 
