@@ -253,7 +253,7 @@ scripts/             seed_cve_db.py, verify_cve_seed.py, verify_frontend.py,
                      verify_interactions.py, verify_phase11.py, regenerate_golden.py,
                      benchmark.py, measure_transport_coverage.py, export_report.py,
                      cdp.py (cliente de Chrome DevTools Protocol)
-tests/               suite pytest (611 casos, incluida la validacion del frontend)
+tests/               suite pytest (636 casos, incluida la validacion del frontend)
 tests/               golden/mock_lab_matrix.json (matriz de detecciones congelada)
 data/                cve_seed.json (12 CVE verificadas contra NVD) y advisories.json
 ~~~
@@ -869,3 +869,73 @@ cada commit:
 .venv/Scripts/python -m pip install pre-commit
 .venv/Scripts/python -m pre_commit install
 ~~~
+
+
+---
+
+## 16. Servicios e infraestructura por equipo
+
+Cada equipo del inventario puede declarar **los servicios que levanta** y **la
+infraestructura que lo sostiene**. Son datos **declarativos**: los declara el
+operador en el inventario y la plataforma los valida, los sanea y los expone en
+la API, en la ficha del equipo y en el informe. **No se sondea nada**: la
+plataforma no abre puertos ni lista procesos, sigue siendo de solo lectura.
+
+### 16.1 Que se declara
+
+~~~
+- id: SRV-APP-LNX01
+  vendor: linux
+  role: server
+  services:
+    - name: API de negocio
+      port: 8443
+      protocol: https
+      exposure: dmz          # wan | dmz | lan | internal | unknown
+      description: API de pedidos del cliente
+      critical: true
+      owner: Equipo de aplicaciones
+  infrastructure:
+    platform: vmware           # vmware | kvm | nutanix | cloud | appliance | baremetal
+    platform_detail: vSphere 8.0 - cluster app-cluster
+    os: ubuntu
+    os_detail: 24.04 LTS
+    hosting: Datacenter Santiago
+    location: Rack A2 - U18
+    provider: Cliente
+~~~
+
+Cada servicio declara nombre, puerto, protocolo, exposicion, descripcion,
+criticidad y propietario. La infraestructura declara la tecnologia que lo
+hospeda, el sistema operativo, el hosting, la ubicacion fisica y el proveedor.
+Los dos bloques son opcionales: un equipo sin ellos sale con la ficha vacia.
+
+### 16.2 Que se valida
+
+Un inventario con un servicio mal declarado se rechaza entero, con un mensaje
+que nombra el equipo y el servicio:
+
+| Situacion | Resultado |
+|---|---|
+| Servicio sin `name` | error: no se admiten servicios anonimos |
+| Servicio repetido en el mismo equipo | error |
+| Puerto fuera de 1-65535 o no numerico | error |
+| Exposicion que no es `wan`, `dmz`, `lan`, `internal` o `unknown` | error |
+| Texto con un secreto (`password=...`) | el valor queda enmascarado |
+
+### 16.3 Donde se ve
+
+- **En la interfaz**: pestana "Servicios e Infraestructura" en la ficha del
+  equipo, con la infraestructura arriba y la tabla de servicios debajo. El
+  panel de inventario indica cuantos servicios declara cada equipo.
+- **En la API**: `GET /api/devices/{device_id}` devuelve `device.services` y
+  `device.infrastructure`; `GET /api/devices` devuelve `services_count`.
+- **En el informe**: seccion "Servicios e infraestructura" dentro de la
+  seccion de cada equipo, con lo que declara el inventario.
+- **Tras un reinicio**: si el servidor arranca restaurando el ultimo snapshot, la
+  ficha se arma con lo que quedo guardado, con los servicios y la infraestructura
+  incluidos.
+
+Los datos se guardan en el snapshot (columnas `services` e `infrastructure` de
+la tabla `devices`, esquema v2), asi que un informe antiguo se puede volver a
+generar con los servicios que tenia el snapshot.

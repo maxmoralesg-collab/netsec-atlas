@@ -105,6 +105,38 @@ known_exploited (KEV), summary, url, source (seed o nvd), detected_at.
 nodes, edges, findings, cve_alerts, generated_at, snapshot_id, mode,
 stats (nodes, links, findings, critical).
 
+### DeviceService y DeviceInfrastructure
+
+Cada equipo puede declarar **los servicios que levanta** y **la infraestructura
+que lo sostiene**. Son datos declarativos: vienen del inventario y la
+plataforma no los deduce ni los sondea (no abre puertos ni lista procesos).
+
+| DeviceService | Tipo | Descripcion |
+|---|---|---|
+| name | str | Nombre del servicio (obligatorio y unico dentro del equipo) |
+| port | int | None | Puerto de escucha (1-65535) |
+| protocol | str | tcp, udp, https, ssh, netconf... |
+| description | str | Que hace y para que se usa |
+| exposure | enum | wan, dmz, lan, internal, unknown |
+| critical | bool | Si el servicio es critico para el negocio |
+| owner | str | Equipo o persona responsable |
+
+| DeviceInfrastructure | Tipo | Descripcion |
+|---|---|---|
+| platform | str | Tecnologia que lo hospeda (vmware, kvm, cloud, appliance) |
+| platform_detail | str | Version y cluster de la plataforma |
+| os | str | Sistema operativo declarado |
+| os_detail | str | Version del sistema |
+| hosting | str | Datacenter o sede del que cuelga |
+| location | str | Posicion fisica (rack, sala, U) |
+| provider | str | Quien lo hospeda |
+| notes | str | Notas libres |
+
+El modelo `Device` lleva los dos: `services` (lista) e `infrastructure`
+(objeto). El parseo y la validacion viven en `backend/core/services.py`; el
+inventario es la fuente de verdad y un servicio mal declarado rechaza el
+inventario entero con un mensaje que nombra el equipo y el servicio.
+
 ### Evento de seguridad
 
 | Campo | Tipo | Descripcion |
@@ -189,6 +221,22 @@ El informe y la tendencia se construyen en tres modulos y se exponen en uno:
 
 El informe solo lee el historico guardado: no hace falta red ni hardware para
 generarlo, y la remediacion que propone es texto para el operador.
+
+### 4.4 Servicios e infraestructura
+
+El inventario puede declarar, por equipo, los servicios que levanta y la
+infraestructura que lo sostiene. El camino completo es:
+
+```
+inventory.yaml -> load_inventory -> DeviceSpec -> DriverBase.collect -> Device
+                                          -> Storage (columnas services e infrastructure)
+                                          -> /api/devices/{id} -> pestana del inspector
+                                          -> informe HTML
+```
+
+El esquema de la base sube a **v2** con las columnas `services` e
+`infrastructure` de la tabla `devices`: una base ya desplegada se migra sin
+perder datos y los snapshots antiguos se pueden volver a informar.
 
 Control de acceso: las rutas POST (/api/scan y /api/copilot/analyze) exigen la cookie
 de sesion del navegador (HttpOnly, SameSite=Strict) o el token de API en la cabecera

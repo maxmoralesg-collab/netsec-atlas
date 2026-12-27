@@ -294,6 +294,40 @@ Objetivo: que un tecnico pueda llevar la plataforma a una red real con un proced
 Dependencias: T12.4 necesita T10.0 (matriz) y T11.5 (historial de snapshots).
 Commit: `feat(fase-12): guia de produccion, informes, CI y documentacion final`.
 
+### Fase 13 — Servicios e infraestructura por equipo
+
+Objetivo: que cada equipo declare **los servicios que levanta** y **la
+infraestructura que lo sostiene**, de modo que el informe que se entrega al
+cliente diga no solo que hay una alerta, sino que hay una base de datos en
+ PostgreSQL detras de un firewall, en una VM de vSphere, en un rack concreto.
+
+| Tarea | Contenido | Criterio de salida |
+|---|---|---|
+| T13.1 | Modelo `DeviceService` y `DeviceInfrastructure`, con sus campos en `Device` y el parseo validado en `backend/core/services.py`. | Un servicio sin nombre, con puerto invalido o con exposicion desconocida se rechaza con un mensaje que nombra el equipo. |
+| T13.2 | Bloques `services` e `infrastructure` por equipo en el inventario, con la guia en `inventory.example.yaml`. | El inventario carga los datos y el motor los lleva al `Device`. |
+| T13.3 | Persistencia: columnas `services` e `infrastructure` en la tabla `devices` (esquema v2) y API. | `GET /api/devices/{id}` devuelve los servicios y la infraestructura; una base v1 se migra sin perder datos. |
+| T13.4 | Interfaz (pestana "Servicios e Infraestructura" y contador en el inventario) e informe (seccion por equipo). | La ficha del equipo y el informe HTML muestran los servicios declarados. |
+
+> **Estado: ejecutada (2026-12-27).** Las cuatro tareas estan implementadas.
+> Decisiones que conviene tener presentes:
+>
+> - **Los datos son declarativos, no detectados.** La plataforma no sondea
+>   puertos ni procesos: seria una comprobacion de red mas, con su propio
+>   riesgo, y el modo de solo lectura del motor no la cubre. La fuente de
+>   verdad es el inventario, que es auditable.
+> - **El alcance es todos los equipos**, no solo los servidores: un firewall
+>   expone servicios de gestion y un switch tiene interfaces, asi que el
+>   modelo es uniforme y la ficha de cada activo queda completa.
+> - **La infraestructura lleva tres cosas**: la tecnologia que lo hospeda, el
+>   sistema operativo y la ubicacion fisica, que es lo que se necesita para
+>   saber donde vive y sobre que corre cada equipo.
+> - **El esquema de la base sube a v2.** Los snapshots antiguos se conservan y
+>   un informe viejo se puede volver a generar con los servicios que tenia.
+> - **La ficha se arma igual tras un reinicio.** Cuando el servidor arranca
+>   restaurando el ultimo snapshot no hay escaneo en memoria, asi que los
+>   servicios, la infraestructura y los metadatos del equipo se leen de lo
+>   guardado. La ficha de un equipo restaurado no sale a medias.
+
 ---
 
 ## 5. Orden de ejecucion
