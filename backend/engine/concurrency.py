@@ -13,8 +13,9 @@ errores que el escaneo secuencial.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable, Coroutine, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any, Callable, Coroutine, Sequence, TypeVar
+from typing import Any, TypeVar
 
 T = TypeVar("T")
 
@@ -34,7 +35,7 @@ def resolve_concurrency(value: int | None = None) -> int:
     return max(1, min(MAX_CONCURRENCY, numero))
 
 
-async def gather_blocking(jobs: Sequence[Callable[[], T]], limit: int | None = None) -> list[T]:
+async def gather_blocking[T](jobs: Sequence[Callable[[], T]], limit: int | None = None) -> list[T]:
     """Ejecuta trabajos bloqueantes en paralelo con un tope de simultaneidad.
 
     Cada trabajo se ejecuta en un hilo (asyncio.to_thread) para que el bucle de
@@ -51,7 +52,7 @@ async def gather_blocking(jobs: Sequence[Callable[[], T]], limit: int | None = N
     return list(await asyncio.gather(*(_uno(job) for job in jobs)))
 
 
-def run_coroutine(coro: Coroutine[Any, Any, T]) -> T:
+def run_coroutine[T](coro: Coroutine[Any, Any, T]) -> T:
     """Ejecuta una corrutina desde codigo sincrono sin anidar bucles de eventos.
 
     - Sin bucle activo (hilo de trabajo, script, test): se usa asyncio.run.

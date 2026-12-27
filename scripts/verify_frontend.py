@@ -107,7 +107,7 @@ def read_attributes(dom: str, patron: re.Pattern) -> dict[str, str]:
     match = patron.search(dom)
     if not match:
         return {}
-    return {key: value for key, value in ATTR_RE.findall(match.group(1))}
+    return dict(ATTR_RE.findall(match.group(1)))
 
 
 def verify(url: str | None = None) -> tuple[bool, list[str], dict[str, object]]:

@@ -17,11 +17,10 @@ operacion: se registra y se sigue.
 from __future__ import annotations
 
 import json
-import os
 import socket
 import threading
 from collections import deque
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -41,7 +40,7 @@ class EventBus:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._recent: deque[dict[str, Any]] = deque(maxlen=MAX_EVENTS_MEMORY)
-        self._counters: dict[str, int] = {kind: 0 for kind in EVENT_KINDS}
+        self._counters: dict[str, int] = dict.fromkeys(EVENT_KINDS, 0)
         self._warned: set[str] = set()
 
     # ------------------------------------------------------------------
@@ -50,7 +49,7 @@ class EventBus:
         if kind not in EVENT_KINDS:
             kind = "session"
         record: dict[str, Any] = {
-            "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "ts": datetime.now(UTC).isoformat(timespec="seconds"),
             "kind": kind,
             "action": action,
             "host": socket.gethostname(),

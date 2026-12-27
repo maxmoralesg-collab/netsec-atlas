@@ -22,11 +22,11 @@ import hashlib
 import json
 import sqlite3
 import threading
-from contextlib import contextmanager
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Iterator
 
 from ..core.config import get_settings
 from ..models.schemas import TopologyGraph
@@ -92,14 +92,21 @@ MIGRATIONS: tuple[Migration, ...] = (
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def _as_bool(value: object) -> bool:
     """Convierte el entero de SQLite en booleano."""
     if value is None:
         return False
-    return bool(int(value))
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    try:
+        return bool(int(str(value)))
+    except (TypeError, ValueError):
+        return False
 
 
 def _as_int_list(value: str | None) -> list[int]:
@@ -171,11 +178,9 @@ class Storage:
     def _ensure_wal(self, conn: sqlite3.Connection) -> None:
         if self.db_path == ":memory:":
             return
-        try:
+        # El modo WAL ya esta activo o la base esta bloqueada: se sigue igual.
+        with suppress(sqlite3.Error):
             conn.execute("PRAGMA journal_mode=WAL")
-        except sqlite3.Error:
-            # El modo WAL ya esta activo o la base esta bloqueada: se sigue igual.
-            pass
 
     def _apply_migration(self, conn: sqlite3.Connection, migration: Migration) -> None:
         """Aplica una migracion dentro de una transaccion: o sale entera, o no cambia nada."""
@@ -264,10 +269,8 @@ class Storage:
 
     @staticmethod
     def _rollback(conn: sqlite3.Connection) -> None:
-        try:
+        with suppress(sqlite3.Error):
             conn.execute("ROLLBACK")
-        except sqlite3.Error:
-            pass
 
     def close(self) -> None:
         """Cierra los recursos abiertos. Las conexiones por operacion se cierran solas."""
@@ -308,7 +311,10 @@ class Storage:
                     note,
                 ),
             )
-            snapshot_id = int(cursor.lastrowid)
+            lastrowid = cursor.lastrowid
+            if lastrowid is None:  # pragma: no cover - defensivo
+                raise RuntimeError("No se pudo guardar el snapshot en la base.")
+            snapshot_id = int(lastrowid)
             self._save_devices(conn, snapshot_id, devices or [])
             self._save_interfaces(conn, snapshot_id, interfaces or {})
             self._save_neighbors(conn, snapshot_id, neighbors or {})
@@ -514,12 +520,12 @@ class Storage:
         rows = conn.execute("SELECT id FROM snapshots").fetchall()
         ids = [int(row["id"]) for row in rows]
         if keep > 0:
-            survivors = set(
+            survivors = {
                 int(row["id"])
                 for row in conn.execute(
                     "SELECT id FROM snapshots ORDER BY id DESC LIMIT ?", (keep,)
                 ).fetchall()
-            )
+            }
         else:
             survivors = set()
         doomed = [snapshot_id for snapshot_id in ids if snapshot_id not in survivors]

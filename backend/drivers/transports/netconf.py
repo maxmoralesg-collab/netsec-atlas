@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import os
 import tempfile
+from collections.abc import Callable
+from contextlib import suppress
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from ...core.safety import SafetyError
 
@@ -121,14 +123,11 @@ class SafeNetconfSession:
 
     def _write_ssh_config(self, known_hosts: Path) -> Path:
         """Escribe una config SSH temporal que apunta al known_hosts configurado."""
-        contenido = "Host *\n    UserKnownHostsFile {}\n".format(known_hosts.as_posix())
-        handle = tempfile.NamedTemporaryFile(
+        contenido = f"Host *\n    UserKnownHostsFile {known_hosts.as_posix()}\n"
+        with tempfile.NamedTemporaryFile(
             mode="w", suffix=".sshconfig", delete=False, encoding="utf-8"
-        )
-        try:
+        ) as handle:
             handle.write(contenido)
-        finally:
-            handle.close()
         return Path(handle.name)
 
     # --- sesion ---------------------------------------------------------
@@ -184,7 +183,7 @@ class SafeNetconfSession:
             return
         self._close(device)
 
-    def __enter__(self) -> "SafeNetconfSession":
+    def __enter__(self) -> SafeNetconfSession:
         return self
 
     def __exit__(self, *_exc: object) -> None:
@@ -196,10 +195,9 @@ class SafeNetconfSession:
         session = getattr(device, "_session", None)
         close = getattr(session, "close", None)
         if callable(close):
-            try:
+            # El cierre nunca debe romper la app.
+            with suppress(Exception):
                 close()
-            except Exception:  # pragma: no cover - el cierre nunca debe romper la app
-                pass
 
     @staticmethod
     def _filter_spec(filter: str | None) -> Any:
@@ -225,6 +223,8 @@ class SafeNetconfSession:
             raise SafetyError(f"Operacion NETCONF no permitida: {operation}")
         self.open()
         device = self._device
+        if device is None:
+            raise RuntimeError(f"No se pudo abrir la sesion NETCONF en {self.host}")
         try:
             if operation == "get":
                 reply = device.get()
@@ -247,6 +247,8 @@ class SafeNetconfSession:
             raise SafetyError(f"Fuente NETCONF no permitida: {source}")
         self.open()
         device = self._device
+        if device is None:
+            raise RuntimeError(f"No se pudo abrir la sesion NETCONF en {self.host}")
         try:
             reply = device.get_config(
                 source="running", filter=self._filter_spec(filter)
@@ -261,6 +263,8 @@ class SafeNetconfSession:
         """Devuelve las capacidades YANG declaradas por el equipo."""
         self.open()
         device = self._device
+        if device is None:
+            raise RuntimeError(f"No se pudo abrir la sesion NETCONF en {self.host}")
         try:
             return device.server_capabilities
         except SafetyError:

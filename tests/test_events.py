@@ -14,11 +14,11 @@ import pytest
 
 from backend.core.config import get_settings
 from backend.core.events import (
-    event_counters,
     emit_error,
     emit_event,
     emit_security_alert,
     emit_session,
+    event_counters,
     recent_events,
 )
 from backend.models.schemas import Finding, FindingCategory, Severity

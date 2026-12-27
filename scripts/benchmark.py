@@ -17,12 +17,13 @@ script con --mode inventory mide el escaneo del inventario configurado.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import sys
 import tempfile
 import time
 from dataclasses import dataclass, replace
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -68,10 +69,8 @@ CABECERA = (
 def _preparar_base() -> str:
     ruta = Path(tempfile.gettempdir()) / "netsec_atlas_benchmark.db"
     if ruta.exists():
-        try:
+        with contextlib.suppress(OSError):
             ruta.unlink()
-        except OSError:
-            pass
     return str(ruta)
 
 
@@ -183,7 +182,7 @@ def main() -> int:
 
 
 def _escribir(medidas: list[Medida]) -> None:
-    ahora = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    ahora = datetime.now(UTC).isoformat(timespec="seconds")
     lineas = [
         "# BENCHMARKS - NetSec Atlas",
         "",

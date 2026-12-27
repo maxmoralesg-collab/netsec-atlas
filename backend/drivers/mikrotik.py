@@ -7,7 +7,6 @@ del vecino: RouterOS anuncia MNDP, en cambio Cisco se ve por CDP.
 
 from __future__ import annotations
 
-import ipaddress
 import re
 
 from ..models.schemas import DiscoveryProtocol, Interface, InterfaceMode, Neighbor

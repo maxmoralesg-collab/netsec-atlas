@@ -100,7 +100,7 @@ def analyze(ctx: AuditContext) -> list[dict]:
                 }
             )
 
-        present, weak, origin = _community_verdict(device, config)
+        present, weak, _origin = _community_verdict(device, config)
         if present and weak:
             findings.append(
                 {

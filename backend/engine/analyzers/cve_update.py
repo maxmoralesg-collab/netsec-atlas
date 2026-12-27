@@ -10,7 +10,6 @@ propia entrada en la tabla de versiones recomendadas.
 from __future__ import annotations
 
 from ..auditor_context import AuditContext
-from ...models.schemas import Severity
 
 RULE_CVE = "cve.vulnerable_or_outdated"
 

@@ -14,7 +14,7 @@ antes de persistirla, mostrarla o enviarla al LLM.
 from __future__ import annotations
 
 import re
-from typing import Iterable, Mapping
+from collections.abc import Iterable, Mapping
 from urllib.parse import unquote_plus, urlsplit
 
 MAX_COMMAND_LENGTH = 512

@@ -12,7 +12,7 @@ que el scanner lo persista en el snapshot.
 from __future__ import annotations
 
 import hashlib
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from ..core.events import emit_error, emit_security_alert
 from ..core.logging import get_logger
@@ -63,7 +63,7 @@ RULES: dict[str, tuple[str, FindingCategory, Severity]] = {
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def finding_identifier(

@@ -22,7 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
@@ -31,7 +31,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from backend.engine.cve_checker import (  # noqa: E402
+from backend.engine.cve_checker import (
     KEV_URL,
     NVD_MIN_INTERVAL,
     NVD_URL,
@@ -168,7 +168,7 @@ def main() -> int:
     limiter = NvdRateLimiter(api_key=api_key, min_interval=min_interval)
     raw_dir = Path(args.raw_dir)
 
-    ahora = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    ahora = datetime.now(UTC).isoformat(timespec="seconds")
     entries: list[dict] = []
     with httpx.Client(timeout=45, headers=headers, follow_redirects=True) as client:
         kev_ids = fetch_kev(client)
@@ -220,7 +220,7 @@ def main() -> int:
     out_path.write_text(
         json.dumps(
             {
-                "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
                 "source": "NVD API 2.0 + CISA KEV",
                 "entries": entries,
             },

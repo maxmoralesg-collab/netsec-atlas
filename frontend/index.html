@@ -20,6 +20,7 @@
       <span id="auth-badge" class="status-pill" title="Las rutas que modifican estado exigen sesion o token">sesion local</span>
       <span id="topbar-status" class="status-pill status-loading">Iniciando…</span>
       <button id="open-copilot" type="button" class="btn btn-primary">Copiloto NetSec</button>
+      <button id="open-trend" type="button" class="btn" title="Comparar dos snapshots (tendencia)">Tendencia</button>
     </div>
   </header>
 
@@ -129,11 +130,30 @@
           <button type="submit" class="btn btn-primary">Consultar</button>
         </form>
       </div>
+
+      <div class="copilot-panel" id="trend-panel" hidden>
+        <header class="copilot-header">
+          <h2>Tendencia entre snapshots</h2>
+          <span id="trend-count" class="status-pill">sin comparar</span>
+          <button type="button" class="btn btn-small" id="trend-close" title="Cerrar la vista de tendencia">Cerrar</button>
+        </header>
+        <div class="copilot-chips" id="trend-base-chips">
+          <span class="status-pill">Desde</span>
+        </div>
+        <div class="copilot-chips" id="trend-target-chips">
+          <span class="status-pill">Hasta</span>
+        </div>
+        <div class="copilot-messages" id="trend-body" aria-live="polite"></div>
+        <div class="copilot-form">
+          <button type="button" class="btn btn-small" id="trend-refresh" title="Volver a comparar los snapshots">Actualizar</button>
+        </div>
+      </div>
     </aside>
   </main>
 
   <div id="diagnostics" data-nodes="0" data-links="0" data-alerts="0" data-errors="0" data-ready="false"
-       data-icons="0" data-left-state="expanded" data-right-state="normal" data-map-state="normal" hidden></div>
+       data-icons="0" data-left-state="expanded" data-right-state="normal" data-map-state="normal"
+       data-trend="false" hidden></div>
 
   <script src="/vendor/cytoscape.min.js"></script>
   <script type="module" src="/js/main.js"></script>

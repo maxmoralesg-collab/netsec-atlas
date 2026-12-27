@@ -6,8 +6,8 @@ timers y area OSPF y subredes L3 inconsistentes.
 
 from __future__ import annotations
 
-from ..auditor_context import AuditContext
 from ...models.schemas import InterfaceMode, LinkLayer
+from ..auditor_context import AuditContext
 
 RULE_NATIVE_VLAN = "link.native_vlan_mismatch"
 RULE_ALLOWED_VLAN = "link.allowed_vlan_mismatch"
@@ -208,29 +208,28 @@ def analyze(ctx: AuditContext) -> list[dict]:
                 and a.prefix_len
                 and b.prefix_len
                 and not _is_point_to_point(a.prefix_len, b.prefix_len)
-            ):
-                if link.subnet_a and link.subnet_b and link.subnet_a != link.subnet_b:
-                    findings.append(
-                        {
-                            "rule": RULE_SUBNET,
-                            "title": "Subredes L3 inconsistentes en el enlace",
-                            "description": (
-                                f"{a.device_id} ({a.ip_address}/{a.prefix_len}) pertenece a "
-                                f"{link.subnet_a} y {b.device_id} ({b.ip_address}/{b.prefix_len}) "
-                                f"a {link.subnet_b}. El vecindario OSPF no se forma."
-                            ),
-                            "devices": devices,
-                            "link_id": link.id,
-                            "evidence": [
-                                f"{a.device_id}: {a.ip_address}/{a.prefix_len} ({link.subnet_a})",
-                                f"{b.device_id}: {b.ip_address}/{b.prefix_len} ({link.subnet_b})",
-                            ],
-                            "context": {
-                                "a_value": link.subnet_a,
-                                "b_value": link.subnet_b,
-                            },
-                        }
-                    )
+            ) and link.subnet_a and link.subnet_b and link.subnet_a != link.subnet_b:
+                findings.append(
+                    {
+                        "rule": RULE_SUBNET,
+                        "title": "Subredes L3 inconsistentes en el enlace",
+                        "description": (
+                            f"{a.device_id} ({a.ip_address}/{a.prefix_len}) pertenece a "
+                            f"{link.subnet_a} y {b.device_id} ({b.ip_address}/{b.prefix_len}) "
+                            f"a {link.subnet_b}. El vecindario OSPF no se forma."
+                        ),
+                        "devices": devices,
+                        "link_id": link.id,
+                        "evidence": [
+                            f"{a.device_id}: {a.ip_address}/{a.prefix_len} ({link.subnet_a})",
+                            f"{b.device_id}: {b.ip_address}/{b.prefix_len} ({link.subnet_b})",
+                        ],
+                        "context": {
+                            "a_value": link.subnet_a,
+                            "b_value": link.subnet_b,
+                        },
+                    }
+                )
 
         if link.one_sided:
             # Un enlace con una sola punta descubierta es asimetrico, sea cual sea el

@@ -8,7 +8,7 @@ al modo determinista sin devolver un error.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from ..core.config import get_settings
 from ..core.logging import get_logger
@@ -38,7 +38,7 @@ class CopilotAnswer:
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 class Copilot:

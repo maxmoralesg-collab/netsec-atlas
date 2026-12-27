@@ -1,0 +1,200 @@
+# Perfiles de puesta en produccion de NetSec Atlas.
+#
+# Este fichero es la fuente unica de verdad de la guia de produccion (README, seccion
+# "12. Guia de puesta en produccion") y del test tests/test_production_guide.py.
+#
+# DOS TIPOS DE COMANDO, Y NO SE CONFUNDEN:
+#
+#   1. "setup": los comandos de PREPARACION del equipo. Los APLICA A MANO un tecnico
+#      con acceso de escritura al equipo. NO pasan por check_cli: check_cli valida
+#      unicamente lo que el motor va a enviar, y el motor nunca envia esto.
+#      Un paso de "setup" que se copiara a un bloque de codigo de la guia sin
+#      etiqueta seria un error grave.
+#
+#   2. "commands": los comandos de SOLO LECTURA que NetSec Atlas ejecutara contra
+#      el equipo. Son los que el driver declara de verdad (cli_commands) y TODOS
+#      tienen que pasar check_cli(vendor, comando) en su familia.
+#      Si un comando de esta lista no pasara check_cli, la guia estaria
+#      contradiciendo la politica de solo lectura del motor.
+#
+# "api_endpoints": rutas REST que el motor pide con GET cuando el transporte
+# declarado es "restapi". Pasan por check_http, no por check_cli: son lecturas HTTP,
+# no ordenes de consola.
+
+version: 1
+
+families:
+
+  cisco:
+    vendor: cisco
+    transport: ssh
+    transport_alternatives:
+      - netconf
+    transport_notes: >-
+      Por ssh el motor ejecuta la lista "commands". Por netconf el motor pide
+      una sola vez get-config (lectura de la configuracion en ejecucion), que es
+      una operacion de solo lectura admitida por el transporte.
+    read_only_user: netsec_atlas
+    privilege: >-
+      privilege 1 (network-operator). Solo puede ejecutar comandos show: no entra
+      en modo configuracion, no abre shell y no toca la running-config.
+    commands:
+      - "show version"
+      - "show running-config"
+      - "show cdp neighbors detail"
+      - "show lldp neighbors detail"
+      - "show spanning-tree detail"
+      - "show interfaces status"
+      - "show ip route"
+      - "show ip ospf neighbor"
+    api_endpoints:
+      - "/restconf/data/ietf-interfaces:interfaces"
+      - "/restconf/data/native"
+    setup:
+      - "enable"
+      - "configure terminal"
+      - "username netsec_atlas privilege 1 secret <CONTRASENA>"
+      - "exit"
+      - "write memory"
+      - "show running-config | include netsec_atlas"
+
+  fortinet:
+    vendor: fortinet
+    transport: restapi
+    transport_alternatives:
+      - ssh
+    transport_notes: >-
+      Por restapi el motor hace GET a "api_endpoints" (pasan check_http). Por ssh
+      ejecuta la lista "commands". Las dos rutas devuelven la misma informacion.
+    read_only_user: netsec_atlas
+    privilege: >-
+      Administrador con perfil de solo lectura (accprofile netsec-readonly):
+      permisos read y ningun permiso write ni approve. Sin acceso al menu de
+      configuracion de la CLI ni a la consola de debugging.
+    commands:
+      - "get system status"
+      - "show full-configuration"
+      - "get router info routing-table all"
+      - "diagnose lldprx neighbor summary"
+      - "show firewall policy"
+    api_endpoints:
+      - "/api/v2/cmdb/system/interface"
+      - "/api/v2/cmdb/firewall/policy"
+      - "/api/v2/monitor/system/status"
+      - "/api/v2/monitor/router/ipv4"
+      - "/api/v2/monitor/system/config/backup?scope=global"
+    setup:
+      - "config system accprofile"
+      - "edit netsec-readonly"
+      - "set system status read"
+      - "set system global read"
+      - "set system interface read"
+      - "set router read"
+      - "set firewall read"
+      - "set log read"
+      - "next"
+      - "end"
+      - "config system admin"
+      - "edit netsec_atlas"
+      - "set accprofile netsec-readonly"
+      - "set vdom *"
+      - "next"
+      - "end"
+
+  huawei:
+    vendor: huawei
+    transport: netconf
+    transport_alternatives:
+      - ssh
+    transport_notes: >-
+      Por netconf el motor pide una sola vez get-config (lectura de la
+      configuracion en ejecucion). Por ssh ejecuta la lista "commands". El usuario
+      es el mismo: lo que cambia es el canal.
+    read_only_user: netsec_atlas
+    privilege: >-
+      Nivel 3 (user) con autorizacion de comando display: lee configuracion y
+      estado, no configura, no guarda y no reinicia.
+    commands:
+      - "display version"
+      - "display current-configuration"
+      - "display lldp neighbor brief"
+      - "display stp brief"
+      - "display interface brief"
+      - "display eth-trunk"
+      - "display ip routing-table"
+    api_endpoints: []
+    setup:
+      - "system-view"
+      - "aaa"
+      - "local-user netsec_atlas password irreversible-cipher <CONTRASENA>"
+      - "local-user netsec_atlas service-type ssh"
+      - "local-user netsec_atlas level 3"
+      - "local-user netsec_atlas privilege level 3 command display"
+      - "quit"
+      - "save"
+
+  aruba:
+    vendor: aruba
+    transport: restapi
+    transport_alternatives:
+      - ssh
+    transport_notes: >-
+      Por restapi el motor hace GET a "api_endpoints" (pasan check_http). Por ssh
+      ejecuta la lista "commands".
+    read_only_user: netsec_atlas
+    privilege: >-
+      Rol de solo lectura (network-operator) en AOS-CX: puede consultar el estado
+      y la configuracion, pero no tiene permisos de cambio ni de commit.
+    commands:
+      - "show version"
+      - "show running-config"
+      - "show lldp neighbor-info detail"
+      - "show spanning-tree detail"
+      - "show interface brief"
+      - "show vlan"
+      - "show ip route"
+    api_endpoints:
+      - "/rest/v10.04/system/interfaces/%2A/lldp_neighbors?attributes=neighbor_info&depth=2"
+      - "/rest/v10.04/system/vlans"
+    setup:
+      - "manager user netsec_atlas"
+      - "password <CONTRASENA>"
+      - "role network-operator"
+      - "exit"
+      - "show configuration manager"
+
+  mikrotik:
+    vendor: mikrotik
+    transport: restapi
+    transport_alternatives:
+      - ssh
+    transport_notes: >-
+      Por restapi el motor hace GET a "api_endpoints" (pasan check_http). Por ssh
+      ejecuta la lista "commands". El usuario rest-api no puede abrir sesion SSH.
+    read_only_user: netsec_atlas
+    privilege: >-
+      policy=read sobre el grupo read y rest-api=yes: el usuario solo puede
+      consultar y no tiene ninguna sesion de consola.
+    commands:
+      - "/system/resource/print"
+      - "/export terse"
+      - "/ip/neighbor/print detail"
+      - "/interface/bridge/port/print"
+      - "/ip/firewall/filter/print"
+      - "/ip/route/print"
+    api_endpoints:
+      - "/rest/system/resource"
+      - "/rest/ip/neighbor"
+      - "/rest/interface/bridge/port"
+      - "/rest/ip/firewall/filter"
+      - "/rest/ip/route"
+    setup:
+      - "/user/add name=netsec_atlas group=read policy=read rest-api=yes password=<CONTRASENA>"
+      - "/user/print detail where name=netsec_atlas"
+
+# Familias que el motor conoce pero que no entran en esta guia.
+excluded_families:
+  paloalto: >-
+    Punto de extension sin transporte implementado: el driver esta registrado,
+    pero la plataforma todavia no sabe leer un PAN-OS. No hay usuario de solo
+    lectura que valga porque no hay lectura que hacer.

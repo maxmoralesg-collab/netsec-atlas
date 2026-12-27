@@ -12,13 +12,14 @@ import hmac
 import secrets
 import time
 from collections import OrderedDict
-from datetime import datetime, timezone
+from datetime import datetime
 
 from fastapi import HTTPException, Request
 
 from ..core.config import get_settings
 from ..db.storage import Storage
-from ..engine.scanner import Scanner
+from ..engine.scanner import Scanner, ScanResult
+from ..models.schemas import TopologyGraph
 
 SESSION_COOKIE = "netsec_session"
 MAX_SESSIONS = 8
@@ -57,8 +58,8 @@ class AppState:
         self.settings = get_settings()
         self._storage: Storage | None = None
         self._scanner: Scanner | None = None
-        self.graph = None
-        self._scanner_result = None
+        self.graph: TopologyGraph | None = None
+        self._scanner_result: ScanResult | None = None
         self.scan_lock = asyncio.Lock()
         self.last_scan_at: datetime | None = None
         self.last_scan_status: str = "idle"
@@ -79,8 +80,8 @@ class AppState:
             self._scanner = Scanner(storage=self.storage)
         return self._scanner
 
-    def _last_scan(self):
-        return getattr(self, "_scanner_result", None)
+    def _last_scan(self) -> ScanResult | None:
+        return self._scanner_result
 
     def scanner_snapshot_devices(self) -> list:
         """Equipos del ultimo escaneo (modelos Device completos)."""

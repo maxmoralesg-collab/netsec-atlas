@@ -32,8 +32,9 @@ def golden() -> dict:
 
 @pytest.fixture(scope="module")
 def grafo():
-    from backend.db.storage import Storage
     import tempfile
+
+    from backend.db.storage import Storage
 
     ruta = Path(tempfile.gettempdir()) / "netsec_atlas_golden.db"
     if ruta.exists():

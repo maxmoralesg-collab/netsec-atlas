@@ -21,7 +21,7 @@ INDEX_HTML = PROJECT_ROOT / "frontend" / "index.html"
 NODE = shutil.which("node")
 
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
-from verify_frontend import find_browser  # noqa: E402
+from verify_frontend import find_browser
 
 
 def js_files() -> list[Path]:

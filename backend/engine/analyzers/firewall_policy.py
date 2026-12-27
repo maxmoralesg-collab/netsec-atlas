@@ -40,7 +40,7 @@ def _interfaces_unrestricted(policy) -> bool:
 def analyze(ctx: AuditContext) -> list[dict]:
     findings: list[dict] = []
     for device_id, policies in ctx.policies.items():
-        device = ctx.devices.get(device_id)
+        ctx.devices.get(device_id)
         wan_interfaces = {
             interface.name
             for interface in ctx.interfaces.get(device_id, [])
@@ -49,7 +49,7 @@ def analyze(ctx: AuditContext) -> list[dict]:
         for policy in policies:
             if policy.action.lower() != "accept":
                 continue
-            src = (policy.src or "").lower()
+            (policy.src or "").lower()
             dst = (policy.dst or "").lower()
             service = (policy.service or "").upper()
             src_interface = (policy.srcintf or policy.src or "").lower()

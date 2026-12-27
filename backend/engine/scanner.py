@@ -11,7 +11,7 @@ from __future__ import annotations
 import ipaddress
 import os
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 
@@ -21,7 +21,7 @@ from ..core.safety import SUPPORTED_METHODS, UnsupportedMethodError
 from ..drivers.base import DeviceSpec
 from ..drivers.registry import get_driver
 from ..mock_lab.loader import device_specs
-from ..models.schemas import Device, DeviceSnapshot, TopologyGraph
+from ..models.schemas import Device, DeviceRole, DeviceSnapshot, TopologyGraph, Vendor
 from .auditor import Auditor
 from .concurrency import gather_blocking, resolve_concurrency, run_coroutine
 from .topology_builder import apply_alert_severity, build_graph
@@ -39,7 +39,23 @@ class ScanResult:
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def _vendor_de(valor: str) -> Vendor:
+    """Convierte el texto de fabricante del inventario en el enum del dominio."""
+    try:
+        return Vendor(valor)
+    except ValueError:
+        return Vendor.LINUX
+
+
+def _role_de(valor: str) -> DeviceRole:
+    """Convierte el texto de rol del inventario en el enum del dominio."""
+    try:
+        return DeviceRole(valor)
+    except ValueError:
+        return DeviceRole.HOST
 
 
 def _describe_error(entry: dict) -> str:
@@ -362,9 +378,9 @@ class Scanner:
             device=Device(
                 id=spec.id,
                 hostname=spec.id,
-                vendor=spec.vendor,
+                vendor=_vendor_de(spec.vendor),
                 model=spec.model,
-                role=spec.role,
+                role=_role_de(spec.role),
                 mgmt_ip=spec.mgmt_ip,
                 site=spec.site,
                 source_mode=spec.mode,

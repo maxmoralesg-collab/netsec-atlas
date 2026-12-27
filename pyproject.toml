@@ -1,0 +1,44 @@
+[project]
+name = "netsec-atlas"
+version = "0.1.0"
+description = "Plataforma de auditoria de red en modo solo lectura"
+requires-python = ">=3.13"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+exclude = [".venv", "artifacts", "data", "node_modules"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "C4", "SIM", "RUF"]
+ignore = [
+    "E501",    # el ancho lo vigila el formateador, no el linter
+    "B008",    # FastAPI usa llamadas en los parametros por defecto
+    "RUF012",  # las constantes mutables de clase son datos del dominio
+    "SIM108",  # el ternario queda mas claro en el codigo del motor
+    "UP042",   # los enums del dominio son (str, Enum) a proposito: pydantic v2 los serializa igual
+]
+
+[tool.ruff.lint.per-file-ignores]
+"backend/api/*" = ["B008"]
+# En los tests y en los scripts el import va despues de preparar el entorno:
+# es deliberado, no un descuido de orden.
+"tests/*" = ["B011", "B017", "E402"]
+"scripts/*" = ["S603", "S607", "E402"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["backend"]
+
+[tool.mypy]
+python_version = "3.13"
+files = ["backend"]
+ignore_missing_imports = true
+warn_redundant_casts = true
+warn_unused_ignores = false
+no_implicit_optional = true
+check_untyped_defs = true
+exclude = ["^backend/mock_lab/"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning:starlette.*"]

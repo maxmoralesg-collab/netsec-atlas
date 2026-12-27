@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..core.logging import get_logger
-from ..core.safety import UnsupportedMethodError, sanitize_secrets
+from ..core.safety import sanitize_secrets
 from ..models.schemas import (
     Device,
     DeviceRole,
@@ -156,12 +156,12 @@ def _is_weak_community(value: str) -> bool:
 def _sanitize_fields(model, fields: tuple[str, ...]):
     """Enmascara los secretos de los campos de texto de un modelo normalizado."""
     updates: dict = {}
-    for field in fields:
-        value = getattr(model, field, "")
+    for nombre_campo in fields:
+        value = getattr(model, nombre_campo, "")
         if isinstance(value, str) and value:
             sanitized = sanitize_secrets(value)
             if sanitized != value:
-                updates[field] = sanitized
+                updates[nombre_campo] = sanitized
     return model.model_copy(update=updates) if updates else model
 
 def _como_texto(valor: Any) -> str:

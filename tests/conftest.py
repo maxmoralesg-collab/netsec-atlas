@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import sys
 import tempfile
@@ -15,17 +16,17 @@ sys.path.insert(0, str(PROJECT_ROOT))
 # no bloquea a la otra con "WinError 32".
 _TEST_DB = Path(tempfile.gettempdir()) / f"netsec_atlas_test_{os.getpid()}.db"
 if _TEST_DB.exists():
-    try:
+    with contextlib.suppress(OSError):
         _TEST_DB.unlink()
-    except OSError:
-        pass
 os.environ["NETSEC_DB_PATH"] = str(_TEST_DB)
 os.environ["NETSEC_MODE"] = "mock_lab"
 os.environ["NETSEC_SCAN_TTL_MIN"] = "0"
 os.environ["NETSEC_API_TOKEN"] = "token-de-prueba"
 os.environ["NETSEC_INVENTORY_DIR"] = str(PROJECT_ROOT)
 
-import pytest  # noqa: E402
+import contextlib
+
+import pytest
 
 
 @pytest.fixture(scope="session")
@@ -73,7 +74,5 @@ def client(app):
 def cleanup_db():
     yield
     if _TEST_DB.exists():
-        try:
+        with contextlib.suppress(OSError):
             _TEST_DB.unlink()
-        except OSError:
-            pass

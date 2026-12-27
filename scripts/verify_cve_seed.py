@@ -22,7 +22,6 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 
 import httpx
@@ -31,7 +30,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from backend.engine.cve_checker import (  # noqa: E402
+from backend.engine.cve_checker import (
     NVD_MIN_INTERVAL,
     NVD_URL,
     NvdRateLimiter,
@@ -115,9 +114,12 @@ def check_entry(entry: dict, cve: dict, source_label: str) -> list[str]:
     failures: list[str] = []
     cve_id = entry.get("cve_id", "")
     cvss = extract_cvss(cve)
-    if entry.get("cvss") is not None and cvss is not None:
-        if abs(float(entry["cvss"]) - cvss) > 0.1:
-            failures.append(f"{cve_id}: CVSS {entry['cvss']} != {cvss}")
+    if (
+        entry.get("cvss") is not None
+        and cvss is not None
+        and abs(float(entry["cvss"]) - cvss) > 0.1
+    ):
+        failures.append(f"{cve_id}: CVSS {entry['cvss']} != {cvss}")
     prefixes = {
         cpe_prefix(match.get("criteria", ""))
         for configuration in cve.get("configurations", []) or []

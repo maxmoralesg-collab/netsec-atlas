@@ -45,11 +45,10 @@ def analyze(payload: CopilotRequest, request: Request) -> dict:
             )
         device_label = payload.device_id
         device_config = state.config_of(payload.device_id)
-    if payload.finding_id:
-        if payload.finding_id not in {finding.id for finding in graph.findings}:
-            raise HTTPException(
-                status_code=404, detail=f"Hallazgo inexistente: {payload.finding_id}"
-            )
+    if payload.finding_id and payload.finding_id not in {finding.id for finding in graph.findings}:
+        raise HTTPException(
+            status_code=404, detail=f"Hallazgo inexistente: {payload.finding_id}"
+        )
     emit_session(
         "copilot.query",
         question_length=len(payload.question),

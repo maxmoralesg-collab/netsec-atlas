@@ -141,4 +141,4 @@ def _run_netconf(
         # NETCONF entrega la configuracion en ejecucion de una sola vez: se
         # pide una vez por equipo y se reparte entre las claves pedidas.
         xml = sesion.get_config()
-        return {cmd: xml for cmd in commands}
+        return dict.fromkeys(commands, xml)

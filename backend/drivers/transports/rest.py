@@ -10,7 +10,8 @@ reintenta ante errores de red, nunca ante un error de estado del dispositivo.
 from __future__ import annotations
 
 import time
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 from urllib.parse import urljoin
 
 import httpx
@@ -96,8 +97,11 @@ class SafeHttpClient:
         """
         import inspect
 
+        factory = self._client_factory
+        if factory is None:
+            return False
         try:
-            parametros = inspect.signature(self._client_factory).parameters
+            parametros = inspect.signature(factory).parameters
         except (TypeError, ValueError):  # pragma: no cover - factor sin firma
             return False
         if any(p.kind is p.VAR_KEYWORD for p in parametros.values()):
@@ -115,7 +119,7 @@ class SafeHttpClient:
         if client is not None:
             client.close()
 
-    def __enter__(self) -> "SafeHttpClient":
+    def __enter__(self) -> SafeHttpClient:
         return self
 
     def __exit__(self, *_exc: object) -> None:

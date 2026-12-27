@@ -89,13 +89,13 @@ def configure_logging(level: int = logging.INFO) -> None:
         handler.addFilter(SecretMaskFilter())
         root.addHandler(handler)
     else:
-        for handler in root.handlers:
-            _ensure_filter(handler)
+        for existente in root.handlers:
+            _ensure_filter(existente)
     for name in UVICORN_LOGGER_NAMES:
         logger = logging.getLogger(name)
         _ensure_filter(logger)
-        for handler in logger.handlers:
-            _ensure_filter(handler)
+        for propio in logger.handlers:
+            _ensure_filter(propio)
         logger.setLevel(level)
     root.setLevel(level)
 

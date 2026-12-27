@@ -3,7 +3,8 @@
 El script abre la interfaz en un navegador headless controlado por CDP y comprueba
 que los controles cableados en la Fase 8 responden: el rail de secciones, el
 copiloto de la columna derecha, los botones del inspector, la barra del mapa, el
-re-escaneo del laboratorio y el buscador con retardo.
+re-escaneo del laboratorio y el buscador con retardo. Desde la Fase 12 comprueba
+ademas la vista de tendencia (comparacion de dos snapshots).
 
 Es una comprobacion de humo del cableado: si un id se desincroniza o un modulo
 deja de ejecutarse, el control deja de responder.
@@ -15,206 +16,16 @@ Uso:
 from __future__ import annotations
 
 import argparse
-import base64
-import json
-import os
-import shutil
-import socket
-import struct
 import subprocess
 import sys
-import tempfile
 import time
-import urllib.request
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
-from verify_frontend import find_browser, free_port, get_json, wait_for_api  # noqa: E402
-
-
-class WebSocket:
-    """Cliente WebSocket minimo, suficiente para el protocolo de DevTools."""
-
-    def __init__(self, url: str) -> None:
-        _, _, resto = url.partition("://")
-        host_port, _, ruta = resto.partition("/")
-        host, _, puerto = host_port.partition(":")
-        self.socket = socket.create_connection((host, int(puerto)), timeout=30)
-        clave = base64.b64encode(os.urandom(16)).decode("ascii")
-        peticion = (
-            f"GET /{ruta} HTTP/1.1\r\n"
-            f"Host: {host_port}\r\n"
-            "Upgrade: websocket\r\n"
-            "Connection: Upgrade\r\n"
-            f"Sec-WebSocket-Key: {clave}\r\n"
-            "Sec-WebSocket-Version: 13\r\n\r\n"
-        )
-        self.socket.sendall(peticion.encode("ascii"))
-        self.buffer = b""
-        while b"\r\n\r\n" not in self.buffer:
-            trozo = self.socket.recv(4096)
-            if not trozo:
-                raise ConnectionError("El servidor WebSocket cerro la conexion")
-            self.buffer += trozo
-        cabecera, _, self.buffer = self.buffer.partition(b"\r\n\r\n")
-        if b"101" not in cabecera.split(b"\r\n")[0]:
-            raise ConnectionError("El servidor no acepto el upgrade a WebSocket")
-
-    def _read(self, cantidad: int) -> bytes:
-        while len(self.buffer) < cantidad:
-            trozo = self.socket.recv(65536)
-            if not trozo:
-                raise ConnectionError("Conexion cerrada leyendo")
-            self.buffer += trozo
-        datos = self.buffer[:cantidad]
-        self.buffer = self.buffer[cantidad:]
-        return datos
-
-    def send(self, texto: str) -> None:
-        carga = texto.encode("utf-8")
-        mascara = os.urandom(4)
-        longitud = len(carga)
-        cabecera = bytearray([0x81])
-        if longitud < 126:
-            cabecera.append(0x80 | longitud)
-        elif longitud < 65536:
-            cabecera.append(0x80 | 126)
-            cabecera.extend(struct.pack(">H", longitud))
-        else:
-            cabecera.append(0x80 | 127)
-            cabecera.extend(struct.pack(">Q", longitud))
-        cabecera.extend(mascara)
-        enmascarada = bytes(byte ^ mascara[i % 4] for i, byte in enumerate(carga))
-        self.socket.sendall(bytes(cabecera) + enmascarada)
-
-    def recv(self) -> str:
-        while True:
-            primero, segundo = self._read(2)
-            opcode = primero & 0x0F
-            longitud = segundo & 0x7F
-            if longitud == 126:
-                longitud = struct.unpack(">H", self._read(2))[0]
-            elif longitud == 127:
-                longitud = struct.unpack(">Q", self._read(8))[0]
-            enmascarado = bool(segundo & 0x80)
-            mascara = self._read(4) if enmascarado else b""
-            carga = self._read(longitud)
-            if enmascarado:
-                carga = bytes(byte ^ mascara[i % 4] for i, byte in enumerate(carga))
-            if opcode == 0x9:  # ping
-                continue
-            if opcode == 0x8:
-                raise ConnectionError("El navegador cerro el WebSocket")
-            return carga.decode("utf-8", errors="replace")
-
-    def close(self) -> None:
-        try:
-            self.socket.close()
-        except OSError:
-            pass
-
-
-class Navegador:
-    def __init__(self, navegador: str, url: str) -> None:
-        self.puerto = free_port()
-        self.perfil = Path(tempfile.mkdtemp(prefix="netsec-cdp-"))
-        self.proceso = subprocess.Popen(
-            [
-                navegador,
-                "--headless=new",
-                "--disable-gpu",
-                "--no-sandbox",
-                f"--user-data-dir={self.perfil}",
-                f"--remote-debugging-port={self.puerto}",
-                "--window-size=1600,1000",
-                url,
-            ],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        self.ws = WebSocket(self._target())
-        self.contador = 0
-
-    def _target(self) -> str:
-        limite = time.time() + 30
-        while time.time() < limite:
-            try:
-                with urllib.request.urlopen(f"http://127.0.0.1:{self.puerto}/json/list", timeout=3) as r:
-                    objetivos = json.loads(r.read().decode("utf-8"))
-                for objetivo in objetivos:
-                    if objetivo.get("type") == "page" and objetivo.get("webSocketDebuggerUrl"):
-                        return objetivo["webSocketDebuggerUrl"]
-            except (OSError, ValueError):
-                pass
-            time.sleep(0.4)
-        raise TimeoutError("El navegador no publico ningun target de DevTools")
-
-    def evaluar(self, expresion: str, esperar_promesa: bool = False):
-        self.contador += 1
-        identificador = self.contador
-        self.ws.send(
-            json.dumps(
-                {
-                    "id": identificador,
-                    "method": "Runtime.evaluate",
-                    "params": {
-                        "expression": expresion,
-                        "returnByValue": True,
-                        "awaitPromise": esperar_promesa,
-                    },
-                }
-            )
-        )
-        while True:
-            mensaje = json.loads(self.ws.recv())
-            if mensaje.get("id") != identificador:
-                continue
-            if "error" in mensaje:
-                raise RuntimeError(mensaje["error"])
-            resultado = mensaje.get("result", {}).get("result", {})
-            if resultado.get("subtype") == "error":
-                raise RuntimeError(resultado.get("description", "error de JavaScript"))
-            return resultado.get("value")
-
-    def capturar(self, ruta: str) -> str:
-        """Captura la pantalla por CDP, con la pagina ya cargada."""
-        import base64
-
-        self.contador += 1
-        identificador = self.contador
-        self.ws.send(
-            json.dumps(
-                {
-                    "id": identificador,
-                    "method": "Page.captureScreenshot",
-                    "params": {"format": "png", "captureBeyondViewport": False},
-                }
-            )
-        )
-        while True:
-            mensaje = json.loads(self.ws.recv())
-            if mensaje.get("id") != identificador:
-                continue
-            if "error" in mensaje:
-                raise RuntimeError(mensaje["error"])
-            datos = mensaje.get("result", {}).get("data", "")
-            Path(ruta).write_bytes(base64.b64decode(datos))
-            return ruta
-
-    def cerrar(self) -> None:
-        try:
-            self.ws.close()
-        except (OSError, ConnectionError):
-            pass
-        self.proceso.terminate()
-        try:
-            self.proceso.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            self.proceso.kill()
-        shutil.rmtree(self.perfil, ignore_errors=True)
-
+from cdp import Navegador
+from verify_frontend import find_browser, free_port, wait_for_api
 
 ESPERAR_LISTO = """
 (function () {
@@ -340,6 +151,42 @@ COMPROBACIONES = [
               if (texto.indexOf('Escaneo listo') === 0) { resolver(true); return; }
               if (texto.indexOf('Error') === 0) { resolver(false); return; }
               if (Date.now() > limite) { resolver(false); return; }
+              setTimeout(revisar, 200);
+            };
+            revisar();
+          });
+        })()
+        """,
+    ),
+    (
+        "la vista de tendencia abre y compara dos snapshots",
+        """
+        (function () {
+          document.getElementById('open-trend').click();
+          return new Promise(function (resolver) {
+            var limite = Date.now() + 20000;
+            var revisar = function () {
+              var panel = document.getElementById('trend-panel');
+              var cuerpo = document.getElementById('trend-body');
+              var diag = document.getElementById('diagnostics');
+              if (panel && !panel.hidden && cuerpo) {
+                var chips = document.querySelectorAll(
+                  '#trend-base-chips .chip, #trend-target-chips .chip'
+                ).length;
+                var marcado = diag ? diag.dataset.trend : null;
+                if (chips > 0 && marcado !== null && marcado !== 'false') {
+                  resolver(true);
+                  return;
+                }
+                if (chips === 0 && cuerpo.querySelector('p')) {
+                  resolver(true);
+                  return;
+                }
+              }
+              if (Date.now() > limite) {
+                resolver(false);
+                return;
+              }
               setTimeout(revisar, 200);
             };
             revisar();

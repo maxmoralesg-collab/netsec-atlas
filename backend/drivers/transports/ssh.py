@@ -13,7 +13,9 @@ red, con una espera corta, y nunca ante un SafetyError.
 from __future__ import annotations
 
 import time
-from typing import Any, Callable
+from collections.abc import Callable
+from contextlib import suppress
+from typing import Any
 
 from ...core.safety import SafetyError, check_cli
 
@@ -135,12 +137,11 @@ class SafeSshSession:
             return
         cerrar = getattr(conexion, "disconnect", None)
         if callable(cerrar):
-            try:
+            # Un cierre fallido no rompe la app.
+            with suppress(Exception):
                 cerrar()
-            except Exception:  # pragma: no cover - un cierre fallido no rompe la app
-                pass
 
-    def __enter__(self) -> "SafeSshSession":
+    def __enter__(self) -> SafeSshSession:
         return self
 
     def __exit__(self, *_exc: object) -> None:
@@ -157,8 +158,11 @@ class SafeSshSession:
         """
         safe_command = check_cli(self.vendor, command)
         self.open()
+        conexion = self._connection
+        if conexion is None:
+            raise RuntimeError(f"No se pudo abrir la sesion SSH en {self.host}")
         try:
-            return self._connection.send_command(safe_command)
+            return conexion.send_command(safe_command)
         except SafetyError:
             raise
         except Exception as exc:

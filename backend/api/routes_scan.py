@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
@@ -56,7 +56,7 @@ async def post_scan(payload: ScanRequest, request: Request) -> dict:
     async with state.scan_lock:
         if not payload.force and state.last_scan_at and state.graph is not None:
             ttl = timedelta(minutes=state.settings.scan_ttl_min)
-            if datetime.now(timezone.utc) - state.last_scan_at < ttl:
+            if datetime.now(UTC) - state.last_scan_at < ttl:
                 return {
                     "status": "cached",
                     "snapshot_id": state.graph.snapshot_id,
@@ -87,7 +87,7 @@ async def post_scan(payload: ScanRequest, request: Request) -> dict:
         state.graph = result.graph
         state.graph.snapshot_id = result.snapshot_id
         state._scanner_result = result
-        state.last_scan_at = datetime.now(timezone.utc)
+        state.last_scan_at = datetime.now(UTC)
         state.last_scan_status = result.status
         state.last_scan_errors = result.errors
         emit_session(

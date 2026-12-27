@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
+from ..core.config import API_VERSION, API_VERSIONED_PATHS
 from ..core.events import event_counters
 from ..models.schemas import TopologyGraph
 from .deps import get_state
@@ -43,6 +44,28 @@ def health() -> dict:
         },
         "events": event_counters(),
         "data_source": state.data_source,
+        # Version del contrato: un cliente puede fijarse a ella y detectar con
+        # que version habla por la cabecera X-API-Version.
+        "api_version": API_VERSION,
+        "api_versioned_paths": API_VERSIONED_PATHS,
+        "api_version_policy": {
+            "version": API_VERSION,
+            "versioned_prefix": API_VERSIONED_PATHS[0],
+            "legacy_prefix": "/api",
+            "legacy_status": "alias compatible",
+            "header": "X-API-Version",
+            "policy": (
+                "Las rutas /api/... se mantienen como alias compatible y no se "
+                "rompen: siguen respondiendo igual que antes. Los clientes que "
+                "quieren fijarse al contrato usan /api/v1/... y comprueban la "
+                "cabecera X-API-Version en cada respuesta."
+            ),
+        },
+        # Estado del cifrado del servidor: TLS lo termina uvicorn.
+        "tls": {
+            "enabled": bool(state.settings.tls_configured),
+            "required": bool(state.settings.require_tls),
+        },
     }
 
 

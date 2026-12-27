@@ -10,6 +10,13 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_ENV_FILE = PROJECT_ROOT / ".env"
 
+# --- Contrato de la API (Fase 12, T12.7) ---
+# Version del contrato que expone la API. Un cliente puede fijarse a ella con
+# el prefijo /api/v1 y detectarla con la cabecera X-API-Version. Las rutas
+# /api/... se mantienen como alias compatible: no se rompen.
+API_VERSION = "1"
+API_VERSIONED_PATHS = ["/api/v1"]
+
 
 @lru_cache(maxsize=16)
 def _read_env_file(path: str) -> dict[str, str]:
@@ -69,6 +76,14 @@ def _absolute_path(value: str, default: str) -> str:
     return str(path.resolve())
 
 
+def _optional_absolute_path(value: str) -> str:
+    """Resuelve una ruta opcional contra PROJECT_ROOT. Si esta vacia, queda vacia."""
+    raw = (value or "").strip()
+    if not raw:
+        return ""
+    return _absolute_path(raw, raw)
+
+
 @dataclass(frozen=True)
 class Settings:
     host: str
@@ -98,10 +113,19 @@ class Settings:
     conn_timeout: int
     conn_retries: int
     snapshot_retention: int
+    # --- Arranque seguro (Fase 12, T12.1) ---
+    require_tls: bool = False
+    ssl_keyfile: str = ""
+    ssl_certfile: str = ""
 
     @property
     def llm_enabled(self) -> bool:
         return bool(self.llm_api_key and self.llm_model)
+
+    @property
+    def tls_configured(self) -> bool:
+        """True si estan configuradas las dos rutas de TLS (clave y certificado)."""
+        return bool(self.ssl_keyfile and self.ssl_certfile)
 
 
 @lru_cache(maxsize=1)
@@ -140,4 +164,9 @@ def get_settings() -> Settings:
         conn_timeout=max(5, _env_int("NETSEC_CONN_TIMEOUT", 15)),
         conn_retries=max(0, min(5, _env_int("NETSEC_CONN_RETRIES", 2))),
         snapshot_retention=max(1, _env_int("NETSEC_SNAPSHOT_RETENTION", 50)),
+        # TLS lo termina uvicorn (--ssl-keyfile/--ssl-certfile). La app solo
+        # valida que los ficheros existan y avisa si se sirve sin cifrar.
+        require_tls=_env_bool("NETSEC_REQUIRE_TLS", False),
+        ssl_keyfile=_optional_absolute_path(_env("NETSEC_SSL_KEYFILE", "")),
+        ssl_certfile=_optional_absolute_path(_env("NETSEC_SSL_CERTFILE", "")),
     )

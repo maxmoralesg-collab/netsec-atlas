@@ -6,6 +6,7 @@ areas y vecinos CDP/LLDP con marcas de seccion que identifican el protocolo usad
 
 from __future__ import annotations
 
+import contextlib
 import ipaddress
 import re
 
@@ -64,17 +65,15 @@ class CiscoDriver(BaseDeviceDriver):
         lines = (config or "").splitlines()
         global_stp_mode = ""
         stp_priority: int | None = None
-        ospf_networks: list[tuple[str, int, str]] = []
+        ospf_networks: list[tuple[str, str, str]] = []
         for line in lines:
             stripped = line.strip()
             if stripped.startswith("spanning-tree mode "):
                 global_stp_mode = stripped.split()[-1].lower()
             elif stripped.startswith("spanning-tree vlan ") and "priority" in stripped:
                 parts = stripped.split()
-                try:
+                with contextlib.suppress(ValueError):
                     stp_priority = int(parts[-1])
-                except ValueError:
-                    pass
             elif stripped.startswith("network ") and "area" in stripped:
                 parts = stripped.split()
                 if len(parts) >= 5:

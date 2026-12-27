@@ -14,8 +14,8 @@ Notas de evidencia:
 
 from __future__ import annotations
 
-from ..auditor_context import AuditContext
 from ...models.schemas import InterfaceMode, LinkLayer
+from ..auditor_context import AuditContext
 
 RULE_MODE_CONFLICT = "stp.mode_conflict"
 RULE_ACCESS_ROOT = "stp.access_switch_is_root"

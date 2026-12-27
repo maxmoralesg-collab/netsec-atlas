@@ -7,6 +7,7 @@ import re
 import pytest
 
 from backend.engine.auditor import RULES
+from backend.engine.auditor_context import AuditContext
 
 # Regla -> (severidad esperada, equipos esperados, enlace esperado o None)
 EXPECTED_FINDINGS = {
@@ -848,8 +849,8 @@ def test_el_identificador_cambia_si_cambia_el_contenido_del_hallazgo(scan_result
 
 def test_el_estado_de_las_interfaces_se_propaga_al_enlace():
     """Un puerto en shutdown deja el enlace caido, no activo."""
-    from backend.models.schemas import Neighbor
     from backend.engine.topology_builder import build_graph
+    from backend.models.schemas import Neighbor
 
     devices = {
         "A": _device("A", hostname="A", role="access_switch"),

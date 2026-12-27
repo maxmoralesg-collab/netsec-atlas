@@ -11,6 +11,7 @@ import { iconCacheSize, iconDataUriForRole, roleMeta } from "./icons.js";
 import { InventoryPanel } from "./inventory.js";
 import { buildLegend, NetworkMap } from "./map.js";
 import { PanelLayout } from "./panels.js";
+import { TrendView } from "./trend.js";
 
 const SEARCH_DEBOUNCE_MS = 250;
 
@@ -64,6 +65,15 @@ const alertsPanel = new AlertsPanel({
   },
 });
 
+const trend = new TrendView({
+  onOpen: () => setRightMode("trend"),
+  onClose: () => setRightMode("device"),
+  onChange: (cambios) => {
+    // data-trend lleva el numero de cambios detectados entre los dos snapshots.
+    diagnostics.dataset.trend = String(cambios);
+  },
+});
+
 function updateDiagnostics() {
   const graph = state.graph;
   diagnostics.dataset.nodes = String(graph ? graph.nodes.length : 0);
@@ -81,6 +91,7 @@ function updateDiagnostics() {
 function setRightMode(mode) {
   const aside = document.getElementById("inspector");
   const copilotPanel = document.getElementById("copilot-panel");
+  const trendPanel = document.getElementById("trend-panel");
   const body = document.getElementById("inspector-body");
   const placeholder = document.getElementById("inspector-placeholder");
   aside.dataset.inspectorMode = mode;
@@ -88,9 +99,23 @@ function setRightMode(mode) {
     body.hidden = true;
     placeholder.hidden = true;
     copilotPanel.hidden = false;
+    if (trendPanel) {
+      trendPanel.hidden = true;
+    }
     return;
   }
   copilotPanel.hidden = true;
+  if (mode === "trend") {
+    body.hidden = true;
+    placeholder.hidden = true;
+    if (trendPanel) {
+      trendPanel.hidden = false;
+    }
+    return;
+  }
+  if (trendPanel) {
+    trendPanel.hidden = true;
+  }
   if (state.selectedDevice) {
     body.hidden = false;
     placeholder.hidden = true;
@@ -283,10 +308,18 @@ async function bootstrap() {
     state: state,
     map: map,
     panels: panels,
+    trend: trend,
     selectDevice: selectDevice,
     selectLink: selectLink,
     reload: loadGraph,
   };
+  // La vista de tendencia se carga sola: por defecto compara los dos ultimos
+  // snapshots. Va al final para no retrasar el arranque del resto del panel.
+  try {
+    await trend.load();
+  } catch (error) {
+    diagnostics.dataset.trend = "false";
+  }
 }
 
 bootstrap();

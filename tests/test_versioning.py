@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from backend.core.versioning import compare_versions, version_below, version_in_ranges
 
-
 # --------------------------------------------------------------- train
 
 

@@ -25,7 +25,7 @@ import json
 import logging
 import time
 from collections.abc import Callable, Iterable, Mapping
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -94,7 +94,7 @@ CPE_PRODUCT_ALIASES: dict[str, str] = {
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 class NvdError(RuntimeError):
@@ -591,13 +591,12 @@ def _matches_filter(
     known_exploited: bool | None = None,
 ) -> bool:
     """Filtra entradas por producto y por pertenencia al catalogo KEV."""
-    if product:
-        if str(entry.get("product", "")).lower() != product.lower():
-            return False
-    if known_exploited is not None:
-        if bool(entry.get("known_exploited")) != bool(known_exploited):
-            return False
-    return True
+    if product and str(entry.get("product", "")).lower() != product.lower():
+        return False
+    return not (
+        known_exploited is not None
+        and bool(entry.get("known_exploited")) != bool(known_exploited)
+    )
 
 
 def _normalize_cache_entry(item: Mapping[str, Any]) -> dict:

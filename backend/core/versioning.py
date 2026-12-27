@@ -16,7 +16,7 @@ Dos correcciones sobre el comportamiento heredado:
 from __future__ import annotations
 
 import re
-from typing import Iterable
+from collections.abc import Iterable
 
 _NUM = re.compile(r"\d+")
 _TOKEN = re.compile(r"\d+|[A-Za-z]+")
@@ -68,7 +68,7 @@ def _tokens(version: str) -> list[tuple[int, int, str]]:
 
 def _compare_tokens(left: list[tuple[int, int, str]], right: list[tuple[int, int, str]]) -> int:
     """Compara dos listas de tokens. Devuelve -1, 0 o 1."""
-    for a, b in zip(left, right):
+    for a, b in zip(left, right, strict=False):
         if a == b:
             continue
         if a[0] != b[0]:

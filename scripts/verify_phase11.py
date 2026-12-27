@@ -11,7 +11,6 @@ Uso:
 from __future__ import annotations
 
 import json
-import os
 import sqlite3
 import subprocess
 import sys
@@ -48,7 +47,6 @@ def comprobar(tarea: str, criterio: str):
 
 @comprobar("T11.1", "El escaneo concurrente divide el tiempo y no cambia los comandos")
 def t11_1() -> str:
-    from backend.core.config import get_settings
     from backend.engine import scanner as scanner_mod
 
     llamadas = {"n": 0}
@@ -136,7 +134,6 @@ def t11_2() -> str:
 
 @comprobar("T11.2", "Con method restapi en el puerto 443 no se abre ninguna sesion SSH")
 def t11_2b() -> str:
-    from backend.core.safety import UnsupportedMethodError
     from backend.drivers.base import DeviceSpec
     from backend.drivers.cisco import CiscoDriver
 
@@ -198,10 +195,11 @@ def t11_2b() -> str:
 
 @comprobar("T11.3", "Los tres transportes tienen cobertura (antes 0 %)")
 def t11_3() -> str:
-    from scripts.measure_transport_coverage import TRANSPORTES, _conteo_de, _lineas_ejecutables
-
     import trace as trace_mod
+
     import pytest
+
+    from scripts.measure_transport_coverage import TRANSPORTES, _conteo_de, _lineas_ejecutables
 
     trazador = trace_mod.Trace(count=1, trace=0)
     trazador.runfunc(pytest.main, ["tests/test_transports.py", "-q"])
@@ -299,7 +297,7 @@ def t11_5() -> str:
         assert storage.schema_version() == 1, "la migracion no se aplico"
         assert storage.get_devices(1), "se perdieron los equipos"
         assert storage.get_findings(1), "se perdieron los hallazgos"
-        plan = storage._read().__enter__() if False else None
+        storage._read().__enter__() if False else None
         with storage._read() as conexion:
             filas = conexion.execute(
                 "EXPLAIN QUERY PLAN SELECT * FROM findings WHERE snapshot_id = ?", (1,)
@@ -354,7 +352,6 @@ def t11_5b() -> str:
 @comprobar("T11.6", "La cache de NVD conserva producto y rangos y sobrevive al reinicio")
 def t11_6() -> str:
     from backend.db.storage import Storage
-    from backend.engine.cve_checker import CveChecker
 
     ruta = Path(tempfile.gettempdir()) / "netsec_atlas_cache.db"
     if ruta.exists():

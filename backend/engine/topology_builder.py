@@ -12,7 +12,6 @@ from dataclasses import dataclass, field
 from ..models.schemas import (
     Device,
     DeviceNode,
-    DiscoveryProtocol,
     Interface,
     InterfaceMode,
     Link,
@@ -206,7 +205,9 @@ def build_graph(
         )
         for device in sorted(devices.values(), key=lambda d: d.id)
     ]
-    unresolved = sorted({l.b_device_id for l in links if l.b_device_id.startswith("unresolved-")})
+    unresolved = sorted(
+        {enlace.b_device_id for enlace in links if enlace.b_device_id.startswith("unresolved-")}
+    )
     for node_id in unresolved:
         nodes.append(
             DeviceNode(

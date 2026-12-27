@@ -63,12 +63,11 @@ def test_los_verbos_de_escritura_no_salen_nunca(metodo):
         llamadas.append(request)
         return httpx.Response(200, json={})
 
-    with _cliente(handler) as cliente:
-        with pytest.raises(SafetyError):
-            if metodo == "delete":
-                cliente.delete("system/config")
-            else:
-                getattr(cliente, metodo)("system/config", {"a": 1})
+    with _cliente(handler) as cliente, pytest.raises(SafetyError):
+        if metodo == "delete":
+            cliente.delete("system/config")
+        else:
+            getattr(cliente, metodo)("system/config", {"a": 1})
     assert llamadas == [], "un verbo de escritura no puede generar ninguna peticion"
 
 
@@ -76,9 +75,8 @@ def test_una_url_de_otro_host_se_rechaza():
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={})
 
-    with _cliente(handler) as cliente:
-        with pytest.raises(SafetyError):
-            cliente.get("http://otro.example/secreto")
+    with _cliente(handler) as cliente, pytest.raises(SafetyError):
+        cliente.get("http://otro.example/secreto")
 
 
 def test_un_error_de_red_se_reintenta_y_un_error_del_equipo_no():
@@ -88,18 +86,16 @@ def test_un_error_de_red_se_reintenta_y_un_error_del_equipo_no():
         intentos["red"] += 1
         raise httpx.ConnectError("sin ruta", request=request)
 
-    with _cliente(handler, max_retries=2) as cliente:
-        with pytest.raises(SafetyError):
-            cliente.get("system/status")
+    with _cliente(handler, max_retries=2) as cliente, pytest.raises(SafetyError):
+        cliente.get("system/status")
     assert intentos["red"] == 3, "un fallo de red se reintenta hasta el limite"
 
     def handler_500(request: httpx.Request) -> httpx.Response:
         intentos["http"] += 1
         return httpx.Response(500, text="error del equipo")
 
-    with _cliente(handler_500, max_retries=2) as cliente:
-        with pytest.raises(SafetyError):
-            cliente.get("system/status")
+    with _cliente(handler_500, max_retries=2) as cliente, pytest.raises(SafetyError):
+        cliente.get("system/status")
     assert intentos["http"] == 1, "un error del equipo no se reintenta"
 
 
@@ -149,9 +145,11 @@ def test_un_comando_de_escritura_se_rechaza_antes_del_handshake():
         conexiones.append(kwargs)
         return ConexionFalsa()
 
-    with SafeSshSession(host="equipo.example", vendor="cisco", connector=connector) as sesion:
-        with pytest.raises(SafetyError):
-            sesion.run("configure terminal")
+    with (
+        SafeSshSession(host="equipo.example", vendor="cisco", connector=connector) as sesion,
+        pytest.raises(SafetyError),
+    ):
+        sesion.run("configure terminal")
     assert conexiones == [], "un comando de escritura no puede abrir la conexion"
 
 
