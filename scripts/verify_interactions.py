@@ -159,6 +159,33 @@ COMPROBACIONES = [
         """,
     ),
     (
+        "la ficha del equipo muestra sus servicios y su infraestructura",
+        """
+        (function () {
+          if (!window.__NETSEC__ || !window.__NETSEC__.selectDevice) { return false; }
+          window.__NETSEC__.selectDevice('SRV-APP-LNX01');
+          return new Promise(function (resolver) {
+            var limite = Date.now() + 20000;
+            var revisar = function () {
+              var boton = document.querySelector('#inspector-tabs .tab[data-tab="services"]');
+              if (boton) {
+                boton.click();
+                var panel = document.getElementById('tab-panel');
+                var filas = panel.querySelectorAll('table.compare tr');
+                var texto = panel.textContent || '';
+                // Una fila de cabecera mas las cuatro filas del servidor.
+                resolver(filas.length === 5 && texto.indexOf('vmware') !== -1);
+                return;
+              }
+              if (Date.now() > limite) { resolver(false); return; }
+              setTimeout(revisar, 200);
+            };
+            revisar();
+          });
+        })()
+        """,
+    ),
+    (
         "la vista de tendencia abre y compara dos snapshots",
         """
         (function () {

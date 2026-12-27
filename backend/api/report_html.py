@@ -175,14 +175,70 @@ def _device_section(equipo: dict, duenios: dict[str, str]) -> list[str]:
         "</dl>",
         f"<p>Interfaces: {equipo['interfaces']} · Enlaces: {equipo['links']} · "
         f"Avisos de CVE: {equipo['cve_alerts']} · Hallazgos: {len(equipo['findings'])}</p>",
-        "<h3>Hallazgos</h3>",
     ]
+    partes.extend(_servicios_block(equipo))
+    partes.append("<h3>Hallazgos</h3>")
     propios = [h for h in equipo["findings"] if duenios.get(h["id"]) == equipo["device_id"]]
     if not propios:
         partes.append("<p>Este equipo no tiene hallazgos asociados en este snapshot.</p>")
     for hallazgo in propios:
         partes.extend(_finding_block(hallazgo, equipo["device_id"]))
     partes.append("</section>")
+    return partes
+
+
+def _servicios_block(equipo: dict) -> list[str]:
+    """Servicios que declara el inventario e infraestructura que lo sostiene."""
+    infra = equipo.get("infrastructure") or {}
+    servicios = equipo.get("services") or []
+    partes = ["<h3>Servicios e infraestructura</h3>"]
+    if infra:
+        partes.append(
+            "<table><thead><tr><th>Dato</th><th>Valor</th></tr></thead><tbody>"
+        )
+        for etiqueta, clave in (
+            ("Tecnologia que lo hospeda", "platform"),
+            ("Detalle de la plataforma", "platform_detail"),
+            ("Sistema operativo", "os"),
+            ("Version del sistema", "os_detail"),
+            ("Hosting", "hosting"),
+            ("Ubicacion fisica", "location"),
+            ("Proveedor", "provider"),
+            ("Notas", "notes"),
+        ):
+            valor = str(infra.get(clave) or "")
+            if not valor:
+                continue
+            partes.append(f"<tr><td>{_esc(etiqueta)}</td><td>{_esc(valor)}</td></tr>")
+        partes.append("</tbody></table>")
+    if servicios:
+        partes.append(
+            "<table><thead><tr><th>Servicio</th><th>Puerto</th><th>Protocolo</th>"
+            "<th>Exposicion</th><th>Critico</th><th>Propietario</th>"
+            "<th>Descripcion</th></tr></thead><tbody>"
+        )
+        for servicio in servicios:
+            puerto = servicio.get("port")
+            partes.append(
+                "<tr>"
+                f"<td>{_esc(servicio.get('name'))}</td>"
+                f"<td>{_esc(puerto if puerto is not None else '-')}</td>"
+                f"<td>{_esc(servicio.get('protocol') or '-')}</td>"
+                f"<td>{_esc(servicio.get('exposure') or '-')}</td>"
+                f"<td>{'si' if servicio.get('critical') else 'no'}</td>"
+                f"<td>{_esc(servicio.get('owner') or '-')}</td>"
+                f"<td>{_esc(_texto(servicio.get('description')) or '-')}</td>"
+                "</tr>"
+            )
+        partes.append("</tbody></table>")
+        partes.append(
+            "<p>Los servicios son los declarados en el inventario: NetSec Atlas no "
+            "sondea puertos ni procesos.</p>"
+        )
+    if not servicios and not infra:
+        partes.append(
+            "<p>El inventario no declara servicios ni infraestructura para este equipo.</p>"
+        )
     return partes
 
 

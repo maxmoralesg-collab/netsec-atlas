@@ -12,6 +12,7 @@ const TABS = [
   { id: "interfaces", label: "Interfaces y Vecinos" },
   { id: "alerts", label: "Alertas y CVEs" },
   { id: "remediation", label: "Remediacion" },
+  { id: "services", label: "Servicios e Infraestructura" },
 ];
 
 export class Inspector {
@@ -135,6 +136,7 @@ export class Inspector {
         ["Severidad", node.severity],
         ["Alertas", String(node.alert_count || 0)],
         ["CVEs", String(detail.cve_alerts ? detail.cve_alerts.length : 0)],
+        ["Servicios declarados", String((device.services || []).length)],
         ["Origen", device.source_mode],
       ];
       rows.forEach(([key, value]) => {
@@ -248,6 +250,65 @@ export class Inspector {
           card.appendChild(el("div", "alert-meta", alert.summary));
           target.appendChild(card);
         });
+      }
+    });
+
+    this._addTab(tabs, panels, "services", TABS[5].label, (target) => {
+      const infra = device.infrastructure || {};
+      const servicios = device.services || [];
+
+      const tituloInfra = el("h3", null, "Infraestructura que lo sostiene");
+      tituloInfra.style.fontSize = "12px";
+      target.appendChild(tituloInfra);
+      const infraLista = el("dl", "kv");
+      [
+        ["Tecnologia que lo hospeda", infra.platform],
+        ["Detalle de la plataforma", infra.platform_detail],
+        ["Sistema operativo declarado", infra.os],
+        ["Version del sistema", infra.os_detail],
+        ["Hosting", infra.hosting],
+        ["Ubicacion fisica", infra.location],
+        ["Proveedor", infra.provider],
+        ["Notas", infra.notes],
+      ].forEach(([clave, valor]) => {
+        infraLista.appendChild(el("dt", null, clave));
+        infraLista.appendChild(el("dd", null, valor ? String(valor) : "—"));
+      });
+      target.appendChild(infraLista);
+
+      const tituloServicios = el("h3", null, "Servicios declarados");
+      tituloServicios.style.fontSize = "12px";
+      target.appendChild(tituloServicios);
+      if (!servicios.length) {
+        target.appendChild(
+          el("p", "empty", "El inventario no declara servicios para este equipo.")
+        );
+      } else {
+        const tabla = el("table", "compare");
+        const head = el("tr");
+        ["Servicio", "Puerto", "Protocolo", "Exposicion", "Critico", "Propietario", "Descripcion"].forEach(
+          (titulo) => head.appendChild(el("th", null, titulo))
+        );
+        tabla.appendChild(head);
+        servicios.forEach((servicio) => {
+          const fila = el("tr");
+          fila.appendChild(el("td", null, servicio.name || "—"));
+          fila.appendChild(el("td", null, servicio.port ? String(servicio.port) : "—"));
+          fila.appendChild(el("td", null, servicio.protocol || "—"));
+          fila.appendChild(el("td", null, servicio.exposure || "—"));
+          fila.appendChild(el("td", null, servicio.critical ? "si" : "no"));
+          fila.appendChild(el("td", null, servicio.owner || "—"));
+          fila.appendChild(el("td", null, servicio.description || "—"));
+          tabla.appendChild(fila);
+        });
+        target.appendChild(tabla);
+        target.appendChild(
+          el(
+            "p",
+            "notice",
+            "Los servicios son los que declara el inventario: NetSec Atlas no sondea puertos ni procesos."
+          )
+        );
       }
     });
 

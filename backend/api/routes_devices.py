@@ -40,6 +40,10 @@ def get_device(device_id: str) -> dict:
         (s for s in state.scanner_snapshot_devices() if s.id == device_id), None
     )
     device = snapshot.model_dump() if snapshot else node.model_dump()
+    if snapshot is None:
+        # El servidor arranco restaurando el ultimo snapshot: no hay escaneo en
+        # memoria, asi que los datos declarados se leen del snapshot guardado.
+        device.update(_datos_del_snapshot(state, device_id))
     interfaces = state.interfaces_of(device_id)
     neighbors = state.neighbors_of(device_id)
     config = state.config_of(device_id)
@@ -65,6 +69,47 @@ def get_device(device_id: str) -> dict:
         "cve_alerts": [a.model_dump() for a in alerts],
         "remediation": [f.remediation for f in findings if f.remediation],
     }
+
+
+def _datos_del_snapshot(state, device_id: str) -> dict:
+    """Datos declarados del equipo tal como quedaron en el snapshot guardado.
+
+    Se usa cuando el servidor arranco restaurando el ultimo snapshot: no hay
+    escaneo en memoria, pero los servicios, la infraestructura y los metadatos
+    del equipo si estan guardados.
+    """
+    vacio: dict[str, object] = {
+        "services": [],
+        "infrastructure": {},
+        "os_name": "",
+        "site": "",
+        "serial": "",
+        "status": "",
+        "error_kind": "",
+        "source_mode": "snapshot",
+    }
+    snapshot_id = getattr(state.graph, "snapshot_id", None)
+    if snapshot_id is None:
+        return vacio
+    try:
+        filas = state.storage.get_devices(int(snapshot_id))
+    except Exception:  # pragma: no cover - defensivo
+        return vacio
+    for fila in filas:
+        if fila.get("device_id") == device_id:
+            vacio.update(
+                {
+                    "services": fila.get("services") or [],
+                    "infrastructure": fila.get("infrastructure") or {},
+                    "os_name": fila.get("os_name") or "",
+                    "site": fila.get("site") or "",
+                    "serial": fila.get("serial") or "",
+                    "status": fila.get("status") or "",
+                    "error_kind": fila.get("error_kind") or "",
+                }
+            )
+            return vacio
+    return vacio
 
 
 def _evidence_lines(config: str, findings: list) -> list[EvidenceLine]:

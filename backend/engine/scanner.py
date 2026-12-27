@@ -18,6 +18,7 @@ from pathlib import Path
 from ..core.config import get_settings
 from ..core.logging import get_logger
 from ..core.safety import SUPPORTED_METHODS, UnsupportedMethodError
+from ..core.services import parse_infrastructure, parse_services
 from ..drivers.base import DeviceSpec
 from ..drivers.registry import get_driver
 from ..mock_lab.loader import device_specs
@@ -77,6 +78,8 @@ def mock_lab_specs() -> list[DeviceSpec]:
                 mgmt_ip=entry.get("mgmt_ip", ""),
                 site=entry.get("site", ""),
                 mode="mock_lab",
+                services=parse_services(entry.get("services"), entry["id"]),
+                infrastructure=parse_infrastructure(entry.get("infrastructure"), entry["id"]),
             )
         )
     return specs
@@ -230,6 +233,8 @@ def load_inventory(path: str | Path) -> list[DeviceSpec]:
                 site=entry.get("site", ""),
                 mode="real",
                 extra=_extra_de_equipo(entry),
+                services=parse_services(entry.get("services"), device_id),
+                infrastructure=parse_infrastructure(entry.get("infrastructure"), device_id),
             )
         )
     return specs

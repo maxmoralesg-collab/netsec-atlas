@@ -95,6 +95,9 @@ def restore_graph(payload: dict[str, Any]) -> TopologyGraph:
             model=_texto(row.get("model")),
             os_version=_texto(row.get("os_version")),
             mgmt_ip=_texto(row.get("mgmt_ip")),
+            # Los servicios declarados viajan en el snapshot: el contador se
+            # restaura igual que el resto del grafo.
+            services_count=len(row.get("services") or []),
         )
         for row in payload.get("devices") or []
     ]

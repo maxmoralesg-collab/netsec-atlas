@@ -202,6 +202,7 @@ def build_graph(
             os_version=device.os_version,
             mgmt_ip=device.mgmt_ip,
             severity="none",
+            services_count=len(device.services),
         )
         for device in sorted(devices.values(), key=lambda d: d.id)
     ]

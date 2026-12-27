@@ -70,6 +70,50 @@ class LinkLayer(str, Enum):
     L3 = "L3"
 
 
+class ServiceExposure(str, Enum):
+    """Zona de la red en la que se expone un servicio."""
+
+    WAN = "wan"
+    DMZ = "dmz"
+    LAN = "lan"
+    INTERNAL = "internal"
+    UNKNOWN = "unknown"
+
+
+class DeviceService(BaseModel):
+    """Servicio que un equipo declara exponer.
+
+    Los datos son declarativos: los declara el operador en el inventario y la
+    plataforma no los deduce ni los verifica contra el equipo. Sirven para
+    saber que expone cada activo y quien responde por el.
+    """
+
+    name: str
+    port: int | None = None
+    protocol: str = ""
+    description: str = ""
+    exposure: ServiceExposure = ServiceExposure.UNKNOWN
+    critical: bool = False
+    owner: str = ""
+
+
+class DeviceInfrastructure(BaseModel):
+    """Sobre que corre el equipo y donde vive.
+
+    Platform es la tecnologia que lo hospeda (vmware, kvm, aws, baremetal...),
+    os el sistema operativo y location la posicion fisica (rack, sala, U).
+    """
+
+    platform: str = ""
+    platform_detail: str = ""
+    os: str = ""
+    os_detail: str = ""
+    hosting: str = ""
+    location: str = ""
+    provider: str = ""
+    notes: str = ""
+
+
 class Device(BaseModel):
     id: str
     hostname: str = ""
@@ -90,6 +134,10 @@ class Device(BaseModel):
     snmp_community_present: bool = False
     snmp_community_weak: bool = False
     discovered_at: str = ""
+    # Servicios que declara el equipo y la infraestructura que lo sostiene.
+    # Son datos declarativos del inventario: la plataforma no los deduce.
+    services: list[DeviceService] = Field(default_factory=list)
+    infrastructure: DeviceInfrastructure = Field(default_factory=DeviceInfrastructure)
 
 
 class Interface(BaseModel):
@@ -216,6 +264,8 @@ class DeviceNode(BaseModel):
     unresolved: bool = False
     alert_count: int = 0
     critical_count: int = 0
+    # Servicios que declara el inventario para este equipo.
+    services_count: int = 0
 
 
 class TopologyGraph(BaseModel):

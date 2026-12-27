@@ -21,7 +21,9 @@ from ..core.logging import get_logger
 from ..core.safety import sanitize_secrets
 from ..models.schemas import (
     Device,
+    DeviceInfrastructure,
     DeviceRole,
+    DeviceService,
     DeviceSnapshot,
     FirewallPolicy,
     Interface,
@@ -120,6 +122,10 @@ class DeviceSpec:
     site: str = ""
     mode: str = "mock_lab"
     extra: dict = field(default_factory=dict)
+    # Servicios que declara el equipo e infraestructura que lo sostiene.
+    # Vienen del inventario: la plataforma no los deduce del equipo.
+    services: list[DeviceService] = field(default_factory=list)
+    infrastructure: DeviceInfrastructure = field(default_factory=DeviceInfrastructure)
 
 
 def scan_snmp_community(config: str) -> tuple[bool, bool]:
@@ -338,6 +344,8 @@ class BaseDeviceDriver(ABC):
             serial=version_data.get("serial", ""),
             source_mode=spec.mode,
             raw_config=sanitize_secrets(config),
+            services=list(spec.services),
+            infrastructure=spec.infrastructure,
         )
         # El veredicto de la community se calcula sobre el texto original: el
         # sanitizador ya enmascaro el valor y el modelo solo recibe booleanos.
@@ -388,6 +396,8 @@ class BaseDeviceDriver(ABC):
             mgmt_ip=spec.mgmt_ip,
             site=spec.site,
             source_mode=spec.mode,
+            services=list(spec.services),
+            infrastructure=spec.infrastructure,
         )
 
     def _error_snapshot(self, spec: DeviceSpec, error_kind: str) -> DeviceSnapshot:

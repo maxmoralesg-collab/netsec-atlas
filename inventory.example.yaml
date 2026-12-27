@@ -59,3 +59,47 @@ devices:
     method: restapi
     username_env: NETSEC_DEV_MK01_USER
     password_env: NETSEC_DEV_MK01_PASS
+
+  # Servicios que expone el equipo (declarados, no detectados) e infraestructura
+  # que lo sostiene. Los datos son opcionales: si no se declaran, la ficha del
+  # equipo sale sin servicios. La plataforma no sondea puertos ni procesos.
+  - id: SRV-APP-LNX01
+    vendor: linux
+    model: ProLiant DL360 Gen10
+    role: server
+    site: SANTIAGO-CENTRO
+    host: 198.51.100.17
+    port: 22
+    method: ssh
+    username_env: NETSEC_DEV_SRV01_USER
+    password_env: NETSEC_DEV_SRV01_PASS
+    services:
+      - name: API de negocio
+        port: 8443
+        protocol: https
+        exposure: dmz          # wan | dmz | lan | internal | unknown
+        description: API de pedidos del cliente
+        critical: true
+        owner: Equipo de aplicaciones
+      - name: PostgreSQL
+        port: 5432
+        protocol: tcp
+        exposure: internal
+        description: Base de datos de pedidos y facturacion
+        critical: true
+        owner: Equipo de datos
+      - name: SSH de administracion
+        port: 22
+        protocol: ssh
+        exposure: internal
+        description: Acceso del equipo de sistemas
+        owner: Equipo de sistemas
+    infrastructure:
+      platform: vmware           # vmware | kvm | nutanix | cloud | appliance | baremetal
+      platform_detail: vSphere 8.0 - cluster app-cluster
+      os: ubuntu
+      os_detail: 24.04 LTS
+      hosting: Datacenter Santiago
+      location: Rack A2 - U18
+      provider: Cliente
+      notes: Maquina virtual con la aplicacion de pedidos

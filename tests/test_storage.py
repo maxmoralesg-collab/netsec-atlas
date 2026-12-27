@@ -13,7 +13,7 @@ import threading
 import time
 from pathlib import Path
 
-from backend.db.storage import SCHEMA_PATH, Storage
+from backend.db.storage import SCHEMA_PATH, SCHEMA_VERSION, Storage
 from backend.models.schemas import (
     CVEAlert,
     Device,
@@ -221,7 +221,7 @@ def test_una_base_en_version_0_se_migra_conservando_los_datos(tmp_path):
     _crear_base_version_0(ruta)
     store = Storage(str(ruta))
     try:
-        assert store.schema_version() == 1
+        assert store.schema_version() == SCHEMA_VERSION
         assert len(store.list_snapshots()) == 2
         assert store.snapshot_summary(1)["device_count"] == 1
         assert store.get_devices(1)[0]["hostname"] == "core-01"
@@ -231,10 +231,10 @@ def test_una_base_en_version_0_se_migra_conservando_los_datos(tmp_path):
         store.close()
 
 
-def test_una_base_nueva_queda_en_la_version_1(tmp_path):
+def test_una_base_nueva_queda_en_la_version_actual(tmp_path):
     store = Storage(str(tmp_path / "nueva.db"))
     try:
-        assert store.schema_version() == 1
+        assert store.schema_version() == SCHEMA_VERSION
     finally:
         store.close()
 
@@ -246,7 +246,7 @@ def test_migrar_dos_veces_no_rompe_nada(tmp_path):
     store.close()
     store = Storage(str(ruta))
     try:
-        assert store.schema_version() == 1
+        assert store.schema_version() == SCHEMA_VERSION
         assert len(store.list_snapshots()) == 2
         assert len(store.get_findings(1)) == 1
     finally:

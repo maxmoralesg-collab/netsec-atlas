@@ -7,6 +7,7 @@ El esquema esta versionado con ``PRAGMA user_version``:
 
 * v0: esquema base (``backend/db/schema.sql``), el que usan las bases ya desplegadas.
 * v1: indices de consulta y columnas ``up`` / ``speed_mbps`` en la tabla ``links``.
+* v2: columnas ``services`` e ``infrastructure`` en la tabla ``devices``.
 
 Las migraciones se aplican al abrir la base dentro de una transaccion y precedidas de una
 copia de seguridad, de modo que un despliegue existente nunca pierde datos.
@@ -34,7 +35,7 @@ from ..models.schemas import TopologyGraph
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 
 # Version del esquema que entiende este codigo.
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 # Espera maxima (ms) cuando otra conexion tiene el bloqueo de escritura.
 BUSY_TIMEOUT_MS = 10_000
@@ -88,6 +89,18 @@ MIGRATIONS: tuple[Migration, ...] = (
             ("links", "speed_mbps", "ALTER TABLE links ADD COLUMN speed_mbps INTEGER"),
         ),
     ),
+    Migration(
+        version=2,
+        name="servicios_e_infraestructura_por_equipo",
+        columns=(
+            ("devices", "services", "ALTER TABLE devices ADD COLUMN services TEXT DEFAULT '[]'"),
+            (
+                "devices",
+                "infrastructure",
+                "ALTER TABLE devices ADD COLUMN infrastructure TEXT DEFAULT '{}'",
+            ),
+        ),
+    ),
 )
 
 
@@ -126,6 +139,28 @@ def _as_int_list(value: str | None) -> list[int]:
 def _as_str_list(value: str | None) -> list[str]:
     """Convierte "DEV1,DEV2" en ["DEV1", "DEV2"]."""
     return [part.strip() for part in (value or "").split(",") if part.strip()]
+
+
+def _as_json_list(value: object) -> list:
+    """Columna JSON que guarda una lista. Si no es valida, lista vacia."""
+    if not value:
+        return []
+    try:
+        datos = json.loads(str(value))
+    except (TypeError, ValueError):
+        return []
+    return datos if isinstance(datos, list) else []
+
+
+def _as_json_object(value: object) -> dict:
+    """Columna JSON que guarda un objeto. Si no es valida, objeto vacio."""
+    if not value:
+        return {}
+    try:
+        datos = json.loads(str(value))
+    except (TypeError, ValueError):
+        return {}
+    return datos if isinstance(datos, dict) else {}
 
 
 class Storage:
@@ -328,10 +363,20 @@ class Storage:
 
     def _save_devices(self, conn: sqlite3.Connection, snapshot_id: int, devices: list) -> None:
         for device in devices:
+            # Los servicios y la infraestructura se guardan como JSON: son datos
+            # declarativos del inventario, no columnas de la base.
+            servicios = json.dumps(
+                [servicio.model_dump(mode="json") for servicio in device.services],
+                ensure_ascii=False,
+            )
+            infraestructura = json.dumps(
+                device.infrastructure.model_dump(mode="json"), ensure_ascii=False
+            )
             conn.execute(
                 "INSERT OR REPLACE INTO devices (snapshot_id, device_id, hostname, vendor, model,"
-                " os_name, os_version, role, mgmt_ip, site, serial, status, error_kind)"
-                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                " os_name, os_version, role, mgmt_ip, site, serial, status, error_kind,"
+                " services, infrastructure)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     snapshot_id,
                     device.id,
@@ -346,6 +391,8 @@ class Storage:
                     device.serial,
                     device.status,
                     device.error_kind,
+                    servicios,
+                    infraestructura,
                 ),
             )
 
@@ -566,7 +613,12 @@ class Storage:
             rows = conn.execute(
                 "SELECT * FROM devices WHERE snapshot_id = ? ORDER BY device_id", (snapshot_id,)
             ).fetchall()
-        return [dict(row) for row in rows]
+        dispositivos = [dict(row) for row in rows]
+        # Los servicios y la infraestructura se devuelven ya deserializados.
+        for dispositivo in dispositivos:
+            dispositivo["services"] = _as_json_list(dispositivo.get("services"))
+            dispositivo["infrastructure"] = _as_json_object(dispositivo.get("infrastructure"))
+        return dispositivos
 
     def get_interfaces(self, snapshot_id: int) -> list[dict]:
         with self._read() as conn:

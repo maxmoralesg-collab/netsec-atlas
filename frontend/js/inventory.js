@@ -38,9 +38,11 @@ export class InventoryPanel {
 
       const body = el("span", "device-body");
       body.appendChild(el("span", "device-name", node.label || node.id));
-      body.appendChild(
-        el("span", "device-meta", roleMeta(node.role).label + " · " + (node.mgmt_ip || "sin IP")),
-      );
+      const meta = [roleMeta(node.role).label, node.mgmt_ip || "sin IP"];
+      if (node.services_count) {
+        meta.push(node.services_count + (node.services_count === 1 ? " servicio" : " servicios"));
+      }
+      body.appendChild(el("span", "device-meta", meta.join(" · ")));
 
       const dot = el("span", "vendor-dot");
       dot.style.background = vendorMeta(node.vendor).color;

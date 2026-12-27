@@ -104,6 +104,9 @@ def _device_brief(row: dict) -> dict:
         "serial": row.get("serial") or "",
         "status": row.get("status") or "",
         "error_kind": row.get("error_kind") or "",
+        # Servicios declarados en el inventario e infraestructura del equipo.
+        "services": list(row.get("services") or []),
+        "infrastructure": dict(row.get("infrastructure") or {}),
     }
 
 
