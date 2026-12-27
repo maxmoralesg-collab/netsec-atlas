@@ -246,3 +246,36 @@ cifrado: el sanitizador debe cubrir pre-shared-key y encrypted-key.
 Regla: ninguna entrada se escribe en data/cve_seed.json sin pasar por
 scripts/seed_cve_db.py (que consulta NVD 2.0) y scripts/verify_cve_seed.py (que revalida
 el seed). Las entradas no verificables no entran al seed.
+
+
+---
+
+## 9. Usuario de solo lectura por familia (guia de produccion)
+
+La allowlist del motor es la primera barrera; la segunda es el usuario con el que
+la plataforma se conecta a cada equipo. Cada familia declara el usuario de otra
+forma, pero el objetivo es el mismo: que ese usuario no pueda escribir ni aunque
+al motor se le pidiera.
+
+| Familia | Usuario | Como se declara | Puede | No puede |
+|---|---|---|---|---|
+| Cisco | netsec_atlas | `username netsec_atlas privilege 1 secret ...` | los comandos `show` que envia el motor | entrar en `configure terminal` o guardar la configuracion |
+| Fortinet | netsec_atlas | accprofile `netsec-readonly` con permisos `read` y admin con `set accprofile netsec-readonly` | GET del API y CLI de lectura | cambiar el firewall, objetos o cuentas |
+| Huawei | netsec_atlas | `local-user ... level 3` con `privilege level 3 command display` | los comandos `display` que envia el motor | `system-view` o cualquier cambio |
+| Aruba | netsec_atlas | `manager user netsec_atlas` con `role network-operator` | show y REST de lectura | `configure` o `commit` |
+| MikroTik | netsec_atlas | `group=read policy=read rest-api=yes` | REST y los `/print` que envia el motor | cambiar firewall, rutas o scripts |
+
+El privilege 1 de Cisco es el nivel network-operator: ejecuta `show`, `show` de
+configuracion y `show` de neighbours, y nada mas. El 15 (administracion completa)
+queda descartado a proposito.
+
+La fuente de verdad de esta tabla es `data/production_profiles.yaml`: la seccion 12
+del README la reproduce y `tests/test_production_guide.py` comprueba que cada
+comando que el motor envia pasa `check_cli` en su familia, que la lista coincide
+con la del driver y que un comando de escritura sigue rechazado.
+
+**PAN-OS queda fuera del rollout.** `backend/drivers/paloalto.py` esta registrado en
+el motor pero no tiene transporte activo, asi que hoy no hay forma de leer un
+firewall PAN-OS con la garantia de solo lectura que exige el despliegue. No se
+documenta como si la hubiera: la familia aparece en `excluded_families` de
+`data/production_profiles.yaml` y el piloto de la seccion 12.5 no la incluye.

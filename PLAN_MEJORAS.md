@@ -250,7 +250,7 @@ Objetivo: que un tecnico pueda llevar la plataforma a una red real con un proced
 | Tarea | Hallazgo | Contenido | Criterio de salida |
 |---|---|---|---|
 | T12.1 | C-01 | TLS opcional (`uvicorn --ssl-keyfile/--ssl-certfile`) y aviso en el arranque si se sirve fuera de `127.0.0.1` sin TLS; `db_path` e `inventory_path` resueltos contra `PROJECT_ROOT`. | Arranque desde otro directorio usa la base y el inventario correctos. |
-| T12.2 | C-02 | Guia de puesta en produccion: usuario de **solo lectura** por familia (Cisco privilege 15 sin comandos de configuracion, Fortinet perfil de solo lectura, Huawei nivel 3, Aruba rol de solo lectura, MikroTik `policy read` + `rest-api`), piloto con un equipo antes del rollout, ventana de cambio y checklist de rollback. | Guia en `README.md` con los comandos exactos por familia. |
+| T12.2 | C-02 | Guia de puesta en produccion: usuario de **solo lectura** por familia (Cisco privilege 1 (network-operator), Fortinet perfil de solo lectura, Huawei nivel 3, Aruba rol de solo lectura, MikroTik `policy read` + `rest-api`), piloto con un equipo antes del rollout, ventana de cambio y checklist de rollback. | Guia en `README.md` con los comandos exactos por familia. |
 | T12.3 | C-02 | Test parametrizado: los comandos de solo lectura que la guia recomienda **pasan** `check_cli` en su familia. | La guia y la politica no se contradicen. |
 | T12.4 | C-05 | Exportacion de informe (HTML/PDF) con evidencia, severidad y remediacion por equipo, para entrega al cliente; y vista de tendencia comparando snapshots (drift). | Informe generado desde un snapshot del lab, con secciones por equipo. |
 | T12.5 | C-03 | CI en GitHub Actions: `pytest`, `node --check` de los modulos ES, `ruff`, `mypy`; `ruff`/`mypy`/`pytest-cov` en `requirements-dev.txt`; Dependabot; `pre-commit`. | CI en verde sobre el HEAD actual y detecta el worktree rojo de hoy. |
@@ -265,7 +265,10 @@ Objetivo: que un tecnico pueda llevar la plataforma a una red real con un proced
 >   `NETSEC_SSL_KEYFILE` y `NETSEC_SSL_CERTFILE` apunten a ficheros legibles, avisa
 >   (WARNING) si se enlaza fuera de bucle local sin TLS y **aborta** el arranque con
 >   `NETSEC_REQUIRE_TLS=1` o si el TLS esta a medias.
-> - **T12.2**: los comandos de la guia se separan en dos clases: los que aplica una
+> - **T12.2**: el plan pedia privilege 15 en Cisco, que es administracion
+>   completa: se corrige a **privilege 1** (network-operator), que es el unico
+>   nivel que puede ejecutar los comandos `show` del motor y nada mas. Los comandos
+>   de la guia se separan en dos clases: los que aplica una
 >   persona (`setup`) y los que envia el motor (`commands`, todos pasan
 >   `check_cli`). La fuente unica es `data/production_profiles.yaml`; la seccion 12
 >   del README lo reproduce y `tests/test_production_guide.py` impide que se separen.

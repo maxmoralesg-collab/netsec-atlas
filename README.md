@@ -869,5 +869,3 @@ cada commit:
 .venv/Scripts/python -m pip install pre-commit
 .venv/Scripts/python -m pre_commit install
 ~~~
-
-

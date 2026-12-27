@@ -172,6 +172,24 @@ con el TLS a medias el proceso **aborta**, y si se enlaza fuera de bucle local s
 registra un WARNING con la orden exacta de arranque. Las rutas de la base de datos y
 del inventario se resuelven contra `PROJECT_ROOT`, no contra el directorio de trabajo.
 
+### 4.3 Informes y tendencia
+
+El informe y la tendencia se construyen en tres modulos y se exponen en uno:
+
+- `backend/api/report_data.py` lee el historico (snapshots, equipos, hallazgos,
+  avisos de CVE) y lo normaliza. No genera HTML ni responde a peticiones.
+- `backend/api/report_html.py` genera el **informe HTML autocontenido**: un solo
+  fichero con el CSS embebido, ni un CDN, ni scripts, ni fuentes remotas. Se
+  imprime a PDF desde el navegador.
+- `backend/api/report_trend.py` compara dos snapshots sobre el drift que ya
+  calcula `Storage.drift` y lo enriquece con el detalle de interfaces, enlaces
+  y hallazgos.
+- `backend/api/routes_report.py` solo expone `/api/report/snapshots` y
+  `/api/report/trend`.
+
+El informe solo lee el historico guardado: no hace falta red ni hardware para
+generarlo, y la remediacion que propone es texto para el operador.
+
 Control de acceso: las rutas POST (/api/scan y /api/copilot/analyze) exigen la cookie
 de sesion del navegador (HttpOnly, SameSite=Strict) o el token de API en la cabecera
 X-NetSec-Token. Las peticiones que modifican estado llegan con un Origin que se compara
