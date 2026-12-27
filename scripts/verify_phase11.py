@@ -270,7 +270,7 @@ def t11_4() -> str:
 
 @comprobar("T11.5", "La base migra sin perder datos y las consultas usan indice")
 def t11_5() -> str:
-    from backend.db.storage import Storage
+    from backend.db.storage import SCHEMA_VERSION, Storage
 
     ruta = Path(tempfile.gettempdir()) / "netsec_atlas_migracion.db"
     if ruta.exists():
@@ -294,7 +294,7 @@ def t11_5() -> str:
 
     storage = Storage(str(ruta))
     try:
-        assert storage.schema_version() == 1, "la migracion no se aplico"
+        assert storage.schema_version() == SCHEMA_VERSION, "la migracion no se aplico"
         assert storage.get_devices(1), "se perdieron los equipos"
         assert storage.get_findings(1), "se perdieron los hallazgos"
         storage._read().__enter__() if False else None
@@ -304,7 +304,7 @@ def t11_5() -> str:
             ).fetchall()
         detalle = " | ".join(str(fila[-1]) for fila in filas)
         assert "INDEX" in detalle.upper(), f"la consulta no usa indice: {detalle}"
-        return f"migrada a v1 sin perder datos; plan: {detalle[:60]}"
+        return f"migrada a v{SCHEMA_VERSION} sin perder datos; plan: {detalle[:60]}"
     finally:
         storage.close()
         if ruta.exists():

@@ -357,4 +357,3 @@ def test_la_ficha_restaurada_del_snapshot_trae_los_datos_del_equipo(client):
     assert equipo["infrastructure"]["platform"] == "vmware"
     assert equipo["os_name"] == "Linux"
     assert equipo["site"] == "SANTIAGO-CENTRO"
-

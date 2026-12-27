@@ -267,10 +267,13 @@ El esquema esta versionado con `PRAGMA user_version`:
 |---|---|
 | 0 | Esquema base (schema.sql). Es el estado de las bases creadas hasta la Fase 11. |
 | 1 | Indices de consultas de snapshot (`findings`, `cve_alerts`, `neighbors`, `firewall_policies`, `links`) y las columnas `links.up` y `links.speed_mbps`. |
+| 2 | Columnas `devices.services` y `devices.infrastructure`: los servicios declarados y la infraestructura de cada equipo (Fase 13). |
 
 Al abrir una base con `user_version = 0` se ejecuta la migracion dentro de una
 transaccion `BEGIN IMMEDIATE` y se deja una copia de seguridad `<db>.v0.bak`. La
-migracion no borra ni reescribe datos: solo crea indices y columnas.
+migracion no borra ni reescribe datos: solo crea indices y columnas. La version
+que entiende el codigo vive en `SCHEMA_VERSION` (`backend/db/storage.py`): los
+scripts y los tests la consultan, no un numero escrito a mano.
 
 ### 5.2 Concurrencia y retencion
 
