@@ -174,7 +174,13 @@ COMPROBACIONES = [
                   '#trend-base-chips .chip, #trend-target-chips .chip'
                 ).length;
                 var marcado = diag ? diag.dataset.trend : null;
-                if (chips > 0 && marcado !== null && marcado !== 'false') {
+                var activoBase = document.querySelectorAll('#trend-base-chips .chip.active');
+                var activoHasta = document.querySelectorAll('#trend-target-chips .chip.active');
+                var tarjetas = document.querySelectorAll('#trend-body .compare-card').length;
+                if (chips > 0 && marcado !== null && marcado !== 'false' &&
+                    activoBase.length === 1 && activoHasta.length === 1 &&
+                    activoBase[0].textContent !== activoHasta[0].textContent &&
+                    tarjetas > 0) {
                   resolver(true);
                   return;
                 }

@@ -263,9 +263,10 @@ class Scanner:
         if mode == "mock_lab":
             specs = mock_lab_specs()
         else:
-            specs = load_inventory(
-                inventory_path or getattr(get_settings(), "inventory_path", "inventory.yaml")
-            )
+            # El inventario sale siempre del servidor: la ruta viene de la
+            # configuracion y no del pedido.
+            settings = get_settings()
+            specs = load_inventory(inventory_path or settings.inventory_path)
         snapshots, errors = self._collect(specs)
         graph, analyzer_errors = self._build(snapshots, errors, mode)
         fallos = list(errors) + list(analyzer_errors)

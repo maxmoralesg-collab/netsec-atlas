@@ -1,10 +1,3 @@
-# Configuracion de pre-commit: los mismos controles que la CI.
-# Instalar con: .venv/Scripts/python -m pip install pre-commit
-# y ejecutar: .venv/Scripts/pre-commit install
-#
-# Solo se comprueba el lint de ruff, no su formateador: el codigo del repositorio
-# mantiene un formato propio y reformatearlo de golpe mezclaria cambios ajenos
-# a la tarea en curso.
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.8
@@ -17,12 +10,21 @@ repos:
       - id: mypy
         files: ^backend/
         args: [--ignore-missing-imports]
+        # Los stubs que el linter de la CI no necesita (alli estan
+        # instalados) pero que este hook si exige.
+        additional_dependencies: [types-paramiko, types-PyYAML]
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
       - id: end-of-file-fixer
+        # Los ficheros de data/ los escribe el generador: se dejan tal cual,
+        # byte a byte, para que no se mezclen con el seed regenerado.
+        exclude: ^data/
       - id: trailing-whitespace
+        exclude: ^data/
       - id: check-yaml
       - id: check-json
       - id: check-merge-conflict
       - id: detect-private-key
+        # Es un fixture del sanitizador: comprueba que la clave queda enmascarada.
+        exclude: ^tests/test_safety\.py$

@@ -188,7 +188,7 @@ Local Interface: Gi1/0/3
   Port ID: Gi1/0/4
 """
 
-SALIDA_LLDPCLI = """Interface: eth0, 
+SALIDA_LLDPCLI = """Interface: eth0,
 System Name: CORE-CISCO-01
 Port ID: GigabitEthernet1/0/25
 Chassis ID: 00:11:22:33:44:55
