@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..core.logging import get_logger
-from ..core.safety import SUPPORTED_METHODS, UnsupportedMethodError, sanitize_secrets
+from ..core.safety import UnsupportedMethodError, sanitize_secrets
 from ..models.schemas import (
     Device,
     DeviceRole,
@@ -187,7 +187,9 @@ class BaseDeviceDriver(ABC):
     vendor: str = ""
     family: str = ""
     os_name: str = ""
-    supported_methods: tuple[str, ...] = ("ssh",)
+    # Metodos de transporte que este driver sabe recoger. Los drivers
+    # concretos los acotan a los que de verdad admiten.
+    supported_methods: tuple[str, ...] = ("ssh", "restapi", "netconf")
     cli_commands: tuple[str, ...] = ()
     api_endpoints: tuple[str, ...] = ()
     netconf_supported: bool = False
@@ -255,77 +257,42 @@ class BaseDeviceDriver(ABC):
         if spec.mode == "mock_lab":
             return {cmd: self._mock_output(spec.id, cmd, required=False) for cmd in commands}
 
-        metodo = (spec.method or "ssh").strip().lower()
-        if metodo not in SUPPORTED_METHODS:
-            raise UnsupportedMethodError(metodo, spec.id)
-        if metodo == "restapi":
-            return self._run_restapi(spec, commands)
-        if metodo == "netconf":
-            return self._run_netconf(spec, commands)
-        return self._run_ssh(spec, commands)
+        from .transports.dispatch import metodo_de, run_transport
 
-    # ------------------------------------------------------------------
-    # Transportes
-    # ------------------------------------------------------------------
-    def _run_ssh(self, spec: DeviceSpec, commands: list[str]) -> dict[str, str]:
-        """Ejecuta los comandos por UNA sola sesion SSH abierta para el equipo.
-
-        Antes se abria una conexion por comando: con ocho comandos eso son ocho
-        handshakes por equipo. Ahora la sesion se abre una vez (de forma
-        perezosa, en el primer comando valido) y se reutiliza para todos.
-        """
-        from .transports.ssh import SafeSshSession
-
-        session = SafeSshSession(
+        metodo = metodo_de(spec.method, spec.id)
+        return run_transport(
+            metodo=metodo,
             host=spec.host,
-            port=spec.port or 22,
+            port=spec.port,
             username=spec.username,
             password=spec.password,
             vendor=self.vendor,
-            device_type=spec.extra.get("netmiko_device_type", ""),
+            commands=commands,
+            extra=spec.extra,
         )
-        with session:
-            return {cmd: session.run(cmd) for cmd in commands}
 
-    def _run_restapi(self, spec: DeviceSpec, commands: list[str]) -> dict[str, str]:
-        """Lee por API REST. Nunca abre una sesion SSH.
+    # ------------------------------------------------------------------
+    # Transporte
+    # ------------------------------------------------------------------
+    def _requests_for(self, spec: DeviceSpec) -> list[str]:
+        """Solicitudes que se lanzan al equipo segun su metodo de transporte.
 
-        Cada comando es una ruta relativa del API del equipo. verify_ssl llega
-        desde spec.extra, igual que el token.
+        SSH usa los comandos del driver; REST usa los endpoints del API; y
+        NETCONF pide una sola vez la configuracion en ejecucion.
         """
-        from .transports.rest import SafeHttpClient
-
-        cliente = SafeHttpClient(
-            base_url=self._api_base_url(spec),
-            token=str(spec.extra.get("api_token", "") or ""),
-            verify=bool(spec.extra.get("verify_ssl", True)),
-        )
-        with cliente:
-            return {ruta: _como_texto(cliente.get(ruta)) for ruta in commands}
-
-    def _run_netconf(self, spec: DeviceSpec, commands: list[str]) -> dict[str, str]:
-        """Lee por NETCONF. Nunca abre una sesion SSH."""
-        from .transports.netconf import SafeNetconfSession
-
-        sesion = SafeNetconfSession(
-            host=spec.host,
-            port=spec.port or 830,
-            username=spec.username,
-            password=spec.password,
-            device_type=str(spec.extra.get("netconf_device_type", "") or self.vendor),
-        )
-        with sesion:
-            return {cmd: sesion.get_config() for cmd in commands}
-
-    def _api_base_url(self, spec: DeviceSpec) -> str:
-        """Base URL del API REST del equipo."""
-        esquema = str(spec.extra.get("api_scheme", "") or "https")
-        puerto = spec.port or 443
-        return f"{esquema}://{spec.host}:{puerto}/"
+        metodo = (spec.method or "ssh").strip().lower()
+        if metodo == "restapi":
+            return list(self.api_endpoints)
+        if metodo == "netconf":
+            return ["get-config"]
+        return list(self.cli_commands)
 
     def collect(self, spec: DeviceSpec) -> DeviceSnapshot:
         """Recopila la informacion del equipo y la normaliza."""
         outputs: dict[str, str] = {}
+        # La validacion de la salida de version solo tiene sentido con el CLI:
+        # REST y NETCONF no devuelven ese texto.
+        metodo_ssh = (spec.method or "ssh").strip().lower() == "ssh"
         if spec.mode == "mock_lab":
             try:
                 version_out = self._mock_output(spec.id, "version")
@@ -377,7 +344,7 @@ class BaseDeviceDriver(ABC):
         device.snmp_community_present, device.snmp_community_weak = self.detect_snmp_community(
             config
         )
-        if not self.validate_version(version_out):
+        if metodo_ssh and not self.validate_version(version_out):
             device.status = "error"
             device.error_kind = "version_unreadable"
         interfaces = [

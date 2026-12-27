@@ -45,7 +45,7 @@ class SafeHttpClient:
         verify: bool = True,
         max_retries: int | None = None,
         transport: httpx.BaseTransport | None = None,
-        client_factory: Callable[[], httpx.Client] | None = None,
+        client_factory: Callable[..., httpx.Client] | None = None,
     ) -> None:
         from ...core.config import get_settings
 
@@ -74,10 +74,35 @@ class SafeHttpClient:
         return url
 
     def _new_client(self) -> httpx.Client:
-        """Crea el cliente HTTP. Una sola conexion por equipo."""
+        """Crea el cliente HTTP. Una sola conexion por equipo.
+
+        El factor se puede sustituir (para tests) y recibe el timeout, la
+        verificacion del certificado y el transporte, de modo que nada se
+        pierde al sustituirlo.
+        """
         if self._client_factory is not None:
+            if self._acepta_configuracion():
+                return self._client_factory(
+                    timeout=self.timeout, verify=self.verify, transport=self.transport
+                )
             return self._client_factory()
         return httpx.Client(timeout=self.timeout, verify=self.verify, transport=self.transport)
+
+    def _acepta_configuracion(self) -> bool:
+        """True si el factor admite timeout, verify y transport.
+
+        Un factor de test puede no admitirlos: en ese caso se llama sin
+        argumentos y el cliente se construye con la configuracion del objeto.
+        """
+        import inspect
+
+        try:
+            parametros = inspect.signature(self._client_factory).parameters
+        except (TypeError, ValueError):  # pragma: no cover - factor sin firma
+            return False
+        if any(p.kind is p.VAR_KEYWORD for p in parametros.values()):
+            return True
+        return {"timeout", "verify", "transport"} <= set(parametros)
 
     def _client_or_new(self) -> httpx.Client:
         if self._client is None:

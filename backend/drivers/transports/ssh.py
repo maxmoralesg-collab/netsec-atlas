@@ -39,6 +39,15 @@ def _es_error_de_red(exc: BaseException) -> bool:
     """
     if isinstance(exc, (TimeoutError, ConnectionError, OSError)):
         return True
+    try:
+        from paramiko.ssh_exception import AuthenticationException, SSHException
+    except Exception:  # pragma: no cover - paramiko siempre accompanya a netmiko
+        return type(exc).__name__ in _NETWORK_ERROR_NAMES
+    if isinstance(exc, AuthenticationException):
+        return False
+    if isinstance(exc, SSHException):
+        # Fallos de transporte SSH (banner ilegible, canal caido, timeout).
+        return True
     return type(exc).__name__ in _NETWORK_ERROR_NAMES
 
 

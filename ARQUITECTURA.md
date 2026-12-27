@@ -225,4 +225,7 @@ como show running-config, display current-configuration o /ip/route/print.
 Allowlist por familia. Normalizacion con division por ; y | para impedir smuggling.
 Transporte: SafeHttpClient acepta solo GET y HEAD; SafeNetconfSession solo get y
 get-config; SSH revalida cada linea antes de enviarla.
+El transporte lo elige el metodo declarado en el inventario (transports/dispatch.py):
+una sesion SSH por equipo reutilizada para todos sus comandos, API REST o NETCONF
+sin abrir nunca una sesion SSH, y un metodo no admitido se rechaza antes de conectar.
 Sanitizador de secretos que conserva la clave y enmascara el valor con ***REDACTED***.

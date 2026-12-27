@@ -448,3 +448,165 @@ def test_el_laboratorio_no_deja_ningun_equipo_en_error():
         assert snapshot.device.status == "ok"
         assert snapshot.device.error_kind is None
 
+
+
+# ----------------------------------------------------------------------
+# Despacho por metodo de transporte (T11.2)
+# ----------------------------------------------------------------------
+class SesionSshContadora:
+    """Doble de SafeSshSession: cuenta conexiones y registra los comandos."""
+
+    conexiones: list[dict] = []
+    comandos: list[str] = []
+
+    def __init__(self, **kwargs) -> None:
+        type(self).conexiones.append(kwargs)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc) -> None:
+        return None
+
+    def run(self, comando: str) -> str:
+        type(self).comandos.append(comando)
+        return f"salida de {comando}"
+
+
+def _spec_real(metodo: str = "ssh", puerto: int = 22) -> DeviceSpec:
+    """Equipo real simulado, con el metodo de transporte declarado."""
+    return DeviceSpec(
+        id="EQ-TEST",
+        vendor="cisco",
+        host="10.0.0.1",
+        port=puerto,
+        method=metodo,
+        username="admin",
+        password="secreto",
+        mode="real",
+    )
+
+
+def test_run_cli_una_sesion_ssh_para_varios_comandos(monkeypatch):
+    """Un equipo, N comandos: una sola sesion SSH y las mismas salidas."""
+    SesionSshContadora.conexiones = []
+    SesionSshContadora.comandos = []
+    monkeypatch.setattr(
+        "backend.drivers.transports.ssh.SafeSshSession", SesionSshContadora
+    )
+
+    driver = get_driver("cisco")
+    comandos = ["show version", "show running-config", "show interfaces status"]
+    salidas = driver.run_cli(_spec_real("ssh"), comandos)
+
+    assert len(SesionSshContadora.conexiones) == 1, "una sesion por equipo, no por comando"
+    assert SesionSshContadora.comandos == comandos
+    assert list(salidas) == comandos
+    assert salidas["show version"] == "salida de show version"
+
+
+def test_run_cli_con_restapi_no_abre_ninguna_sesion_ssh(monkeypatch):
+    """Un puerto de API nunca recibe una sesion SSH."""
+
+    class SesionProhibida:
+        def __init__(self, *args, **kwargs):
+            raise AssertionError("no se debe abrir una sesion SSH")
+
+    class ClienteRestDoble:
+        """Doble de SafeHttpClient: registra las peticiones y devuelve texto."""
+
+        peticiones: list[str] = []
+
+        def __init__(self, base_url: str, token: str = "", verify: bool = True, **kwargs):
+            self.base_url = base_url
+            self.token = token
+            self.verify = verify
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_exc) -> None:
+            return None
+
+        def get(self, ruta: str, params=None):
+            type(self).peticiones.append(ruta)
+            return {"ruta": ruta}
+
+    ClienteRestDoble.peticiones = []
+    monkeypatch.setattr(
+        "backend.drivers.transports.ssh.SafeSshSession", SesionProhibida
+    )
+    monkeypatch.setattr(
+        "backend.drivers.transports.rest.SafeHttpClient", ClienteRestDoble
+    )
+
+    driver = get_driver("cisco")
+    spec = _spec_real("restapi", puerto=443)
+    spec.extra = {"verify_ssl": False}
+    salidas = driver.run_cli(spec, ["/api/v2/monitor/system/status"])
+
+    assert ClienteRestDoble.peticiones == ["/api/v2/monitor/system/status"]
+    assert salidas["/api/v2/monitor/system/status"]
+
+
+def test_run_cli_con_netconf_no_abre_ninguna_sesion_ssh(monkeypatch):
+    """NETCONF tampoco se sustituye por SSH, aunque el puerto sea 22."""
+
+    class SesionProhibida:
+        def __init__(self, *args, **kwargs):
+            raise AssertionError("no se debe abrir una sesion SSH")
+
+    class SesionNetconfDoble:
+        def __init__(self, **kwargs) -> None:
+            self.kwargs = kwargs
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_exc) -> None:
+            return None
+
+        def get_config(self, filter=None, source="running"):
+            return "<config/>"
+
+    monkeypatch.setattr(
+        "backend.drivers.transports.ssh.SafeSshSession", SesionProhibida
+    )
+    monkeypatch.setattr(
+        "backend.drivers.transports.netconf.SafeNetconfSession", SesionNetconfDoble
+    )
+
+    driver = get_driver("huawei")
+    salidas = driver.run_cli(_spec_real("netconf", puerto=22), ["get-config"])
+
+    assert salidas["get-config"] == "<config/>"
+
+
+def test_un_metodo_no_soportado_no_intenta_ningun_transporte():
+    """Un metodo desconocido se rechaza antes de tocar la red."""
+    from backend.core.safety import UnsupportedMethodError
+
+    driver = get_driver("cisco")
+    with pytest.raises(UnsupportedMethodError) as excinfo:
+        driver.run_cli(_spec_real("telnet"), ["show version"])
+
+    assert "telnet" in str(excinfo.value)
+    assert excinfo.value.method == "telnet"
+    assert excinfo.value.device_id == "EQ-TEST"
+
+
+def test_el_metodo_del_inventario_llega_al_transporte(monkeypatch):
+    """verify_ssl y netmiko_device_type viajan desde spec.extra."""
+    SesionSshContadora.conexiones = []
+    monkeypatch.setattr(
+        "backend.drivers.transports.ssh.SafeSshSession", SesionSshContadora
+    )
+
+    spec = _spec_real("ssh")
+    spec.extra = {"netmiko_device_type": "cisco_xe"}
+    get_driver("cisco").run_cli(spec, ["show version"])
+
+    argumentos = SesionSshContadora.conexiones[0]
+    assert argumentos["device_type"] == "cisco_xe"
+    assert argumentos["host"] == "10.0.0.1"
+    assert argumentos["port"] == 22

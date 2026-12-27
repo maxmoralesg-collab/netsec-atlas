@@ -17,7 +17,9 @@ class HuaweiDriver(BaseDeviceDriver):
     vendor = "huawei"
     family = "huawei_vrp"
     os_name = "VRP"
-    supported_methods = ("netconf", "restconf", "ssh")
+    # Huawei VRP se recoge por NETCONF o por SSH: no expone un API REST
+    # propio, asi que el metodo restapi no se declara como soportado.
+    supported_methods = ("netconf", "ssh")
     cli_commands = (
         "display version",
         "display current-configuration",

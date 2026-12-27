@@ -20,7 +20,10 @@ class CiscoDriver(BaseDeviceDriver):
     vendor = "cisco"
     family = "cisco_ios"
     os_name = "IOS"
-    supported_methods = ("restconf", "netconf", "ssh")
+    # Los metodos admitidos son los que la plataforma declara como
+    # soportados (ssh, restapi, netconf). Cisco se recoge por NETCONF o por
+    # SSH; su API RESTCONF todavia no tiene un recolector propio.
+    supported_methods = ("netconf", "ssh")
     cli_commands = (
         "show version",
         "show running-config",
