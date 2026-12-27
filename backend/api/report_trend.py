@@ -183,5 +183,3 @@ def build_trend(storage, from_id: int, to_id: int) -> dict:
         "findings_resolved": hallazgos_resueltos,
         "changes": cambios,
     }
-
-

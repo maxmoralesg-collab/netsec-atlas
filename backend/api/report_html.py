@@ -311,5 +311,3 @@ def build_report_html(
     partes.append("</body>")
     partes.append("</html>")
     return "\n".join(partes)
-
-

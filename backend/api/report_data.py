@@ -234,5 +234,3 @@ def collect_report(storage, snapshot_id: int) -> dict:
             "cve_by_severity": _count_by(alertas, "severity"),
         },
     }
-
-
