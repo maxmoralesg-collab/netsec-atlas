@@ -184,7 +184,7 @@ COMPROBACIONES = [
                   resolver(true);
                   return;
                 }
-                if (chips === 0 && cuerpo.querySelector('p')) {
+                if (chips === 0 && cuerpo.querySelector('p.notice')) {
                   resolver(true);
                   return;
                 }

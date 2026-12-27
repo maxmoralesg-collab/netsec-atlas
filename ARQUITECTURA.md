@@ -4,7 +4,7 @@
 
 ~~~
 Navegador (127.0.0.1:8000)
-   |  GET /api/topology, /api/devices/{id}, /api/alerts
+   |  GET /api/topology, /api/devices/{device_id}, /api/alerts
    |  POST /api/scan, /api/copilot/analyze
    v
 FastAPI (backend/api)  -- middleware de seguridad, errores semanticos
