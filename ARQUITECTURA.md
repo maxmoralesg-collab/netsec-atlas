@@ -144,16 +144,33 @@ aplicacion y se avisa una sola vez por destino.
 | GET | /api/health | estado, modo, conteos del ultimo snapshot |
 | GET | /api/topology | TopologyGraph completo |
 | GET | /api/devices | listado resumido |
-| GET | /api/devices/{id} | ficha completa del equipo |
+| GET | /api/devices/{device_id} | ficha completa del equipo |
 | POST | /api/scan | lanza el escaneo (mode, force, async) |
 | GET | /api/alerts | filtros severity, category, device_id, link_id |
 | GET | /api/snapshots | historial |
 | GET | /api/drift | diff entre dos snapshots (from, to) |
+| GET | /api/report/snapshots | snapshots con su fecha, para elegir la comparacion |
+| GET | /api/report/trend | tendencia entre dos snapshots, con el detalle |
 | POST | /api/copilot/analyze | diagnostico (question, device_id, finding_id) |
 | GET | /api/events | bitacora de eventos (kind, limit) y contadores por familia |
 
 Errores: 400 parametro invalido, 404 recurso inexistente, 422 body invalido, 500 generico
 sin trazas (el correlation id se registra en el servidor).
+
+### 4.1 Versionado del contrato
+
+El contrato tiene version: `GET /api/health` expone `api_version` y toda respuesta
+de la API lleva la cabecera `X-API-Version`. El prefijo `/api/v1` es un **alias**
+implementado por middleware (`/api/v1/...` se reescribe a `/api/...` antes del
+enrutado), de modo que las rutas `/api/...` siguen siendo validas: un cliente puede
+fijarse a la version sin romper a los que ya usan el contrato anterior.
+
+### 4.2 Arranque en un servidor
+
+El arranque comprueba el TLS antes de aceptar trafico: con `NETSEC_REQUIRE_TLS=1` o
+con el TLS a medias el proceso **aborta**, y si se enlaza fuera de bucle local sin TLS
+registra un WARNING con la orden exacta de arranque. Las rutas de la base de datos y
+del inventario se resuelven contra `PROJECT_ROOT`, no contra el directorio de trabajo.
 
 Control de acceso: las rutas POST (/api/scan y /api/copilot/analyze) exigen la cookie
 de sesion del navegador (HttpOnly, SameSite=Strict) o el token de API en la cabecera

@@ -258,6 +258,36 @@ Objetivo: que un tecnico pueda llevar la plataforma a una red real con un proced
 | T12.7 | C-05 | Versionado de la API: `/api/v1/...` con alias compatible, o campo `api_version` en `/api/health` y politica de deprecacion documentada. | El cliente puede fijarse a una version. |
 | T12.8 | C-04 | Documentacion final coherente: README, PLAN_DESARROLLO (bitacora 7-12), ARQUITECTURA (modelo de datos con los enums ampliados, contrato de API con token), VENDOR_KNOWLEDGE_BASE (plataformas y CVEs nuevos). | `tests/test_docs.py` valida conteos y rutas contra el codigo. |
 
+> **Estado: ejecutada (2026-12-27).** Las ocho tareas estan implementadas y la suite
+> queda en verde. Decisiones que cambian lo previsto:
+>
+> - **T12.1**: TLS lo termina uvicorn, no la app. La app valida al arrancar que
+>   `NETSEC_SSL_KEYFILE` y `NETSEC_SSL_CERTFILE` apunten a ficheros legibles, avisa
+>   (WARNING) si se enlaza fuera de bucle local sin TLS y **aborta** el arranque con
+>   `NETSEC_REQUIRE_TLS=1` o si el TLS esta a medias.
+> - **T12.2**: los comandos de la guia se separan en dos clases: los que aplica una
+>   persona (`setup`) y los que envia el motor (`commands`, todos pasan
+>   `check_cli`). La fuente unica es `data/production_profiles.yaml`; la seccion 12
+>   del README lo reproduce y `tests/test_production_guide.py` impide que se separen.
+>   Palo Alto queda en `excluded_families`: no hay transporte de solo lectura para
+>   PAN-OS, asi que no se documenta como si lo hubiera.
+> - **T12.4**: el informe es **HTML autocontenido** (sin CDN y sin dependencias
+>   nuevas, imprimible a PDF desde el navegador) en lugar de un PDF binario, que
+>   habia exigido una dependencia de terceros. La tendencia reutiliza el calculo de
+>   `/api/drift` y lo enriquece con el detalle de interfaces, enlaces y hallazgos.
+> - **T12.5**: los linters viven **dentro del venv del proyecto** y van pineados en
+>   `requirements-dev.txt`. La CI tiene tres trabajos (`python`, `frontend`,
+>   `contrato`).
+> - **T12.6**: `ruff` (reglas E,F,I,B,UP,C4,SIM,RUF) y `mypy` quedan limpios; el
+>   tipado del estado global (`AppState.graph`, `ScanResult`) y de los transportes
+>   se corrigio, no se silencio con `# type: ignore`.
+> - **T12.7**: el prefijo `/api/v1` se implementa como **alias** por middleware
+>   (`/api/v1/...` se reescribe a `/api/...`): las rutas viejas no se rompen.
+> - **T12.8**: `tests/test_docs.py` se **extiende** con siete comprobaciones de
+>   coherencia (rutas del README contra el OpenAPI, variables contra el codigo,
+>   conteos contra el motor, atributos `data-*`, bitacora 8-12 y modo de solo
+>   lectura) en vez de sobrescribirlo.
+
 Dependencias: T12.4 necesita T10.0 (matriz) y T11.5 (historial de snapshots).
 Commit: `feat(fase-12): guia de produccion, informes, CI y documentacion final`.
 
